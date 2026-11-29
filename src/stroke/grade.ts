@@ -7,12 +7,12 @@ export type StrokeVerdict = { ok: true } | { ok: false; reason: MistakeReason };
 const SAMPLE_COUNT = 32;
 
 export const TOLERANCE = {
-  meanDistance: 13,
-  endpointDistance: 20,
+  shapeGap: 9,
+  endpointDistance: 24,
   positionOffset: 22,
   minDirectionLength: 4,
   minLengthCheck: 12,
-  lengthRatio: { min: 0.6, max: 1.6 },
+  lengthRatio: { min: 0.6, max: 1.8 },
 };
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -58,10 +58,40 @@ export function centered(points: Point[]): Point[] {
 
 const span = (points: Point[]) => ({ x: points.at(-1)!.x - points[0]!.x, y: points.at(-1)!.y - points[0]!.y });
 
+// Pair up matching points of two strokes (dynamic time warping), so a stretched or squeezed section
+// lines up with its counterpart instead of shifting every later point. Returns [drawnIndex, referenceIndex] pairs.
+export function align(drawn: Point[], reference: Point[]): [number, number][] {
+  const rows = drawn.length;
+  const cols = reference.length;
+  if (rows === 0 || cols === 0) throw new Error("Cannot align an empty stroke; resample both strokes first");
+  const cost = Array.from({ length: rows + 1 }, () => new Array<number>(cols + 1).fill(Infinity));
+  cost[0]![0] = 0;
+  for (let i = 1; i <= rows; i++)
+    for (let j = 1; j <= cols; j++)
+      cost[i]![j] =
+        distance(drawn[i - 1]!, reference[j - 1]!) + Math.min(cost[i - 1]![j - 1]!, cost[i - 1]![j]!, cost[i]![j - 1]!);
+
+  const pairs: [number, number][] = [];
+  let i = rows;
+  let j = cols;
+  while (i > 0 && j > 0) {
+    pairs.push([i - 1, j - 1]);
+    const diagonal = cost[i - 1]![j - 1]!;
+    const up = cost[i - 1]![j]!;
+    const left = cost[i]![j - 1]!;
+    if (diagonal <= up && diagonal <= left) {
+      i--;
+      j--;
+    } else if (up <= left) i--;
+    else j--;
+  }
+  return pairs.reverse();
+}
+
 export type StrokeMeasurement = {
   directionCosine: number | null;
   lengthRatio: number | null;
-  meanDistance: number;
+  shapeGap: number;
   startDistance: number;
   endDistance: number;
   centroidOffset: number;
@@ -85,10 +115,11 @@ export function measureStroke(drawn: Point[], reference: Point[]): StrokeMeasure
   const refLength = pathLength(reference);
   const own = centered(drawn);
   const ref = centered(reference);
+  const pairs = align(own, ref);
   return {
     directionCosine,
     lengthRatio: refLength < TOLERANCE.minLengthCheck ? null : pathLength(drawn) / refLength,
-    meanDistance: own.reduce((sum, p, i) => sum + distance(p, ref[i]!), 0) / own.length,
+    shapeGap: pairs.reduce((sum, [i, j]) => sum + distance(own[i]!, ref[j]!), 0) / pairs.length,
     startDistance: distance(own[0]!, ref[0]!),
     endDistance: distance(own.at(-1)!, ref.at(-1)!),
     centroidOffset: distance(centroid(drawn), centroid(reference)),
@@ -101,7 +132,7 @@ export function checkStroke(m: StrokeMeasurement): Record<CheckName, boolean> {
     directionCosine: m.directionCosine === null || m.directionCosine > 0,
     lengthRatio:
       m.lengthRatio === null || (m.lengthRatio >= TOLERANCE.lengthRatio.min && m.lengthRatio <= TOLERANCE.lengthRatio.max),
-    meanDistance: m.meanDistance <= TOLERANCE.meanDistance,
+    shapeGap: m.shapeGap <= TOLERANCE.shapeGap,
     startDistance: m.startDistance <= TOLERANCE.endpointDistance,
     endDistance: m.endDistance <= TOLERANCE.endpointDistance,
     centroidOffset: m.centroidOffset <= TOLERANCE.positionOffset,

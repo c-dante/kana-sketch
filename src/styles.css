@@ -99,8 +99,7 @@ button.link {
   line-height: 1;
 }
 
-.pad,
-.demo {
+.pad {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -108,21 +107,18 @@ button.link {
   gap: 0.5rem;
 }
 
-.pad-surface,
-.demo-svg {
+.pad-surface {
   width: min(100%, 340px);
   aspect-ratio: 1;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 0.8rem;
-}
-
-.pad-surface {
   position: relative;
   overflow: hidden;
 }
 
 .pad-guide,
+.pad-reveal,
 .pad-canvas {
   position: absolute;
   inset: 0;
@@ -133,6 +129,19 @@ button.link {
 .pad-guide {
   opacity: 0.3;
   pointer-events: none;
+}
+
+.pad-reveal {
+  pointer-events: none;
+}
+
+.pad-reveal .demo-ghost {
+  display: none;
+}
+
+.pad-reveal .demo-stroke {
+  stroke: var(--accent);
+  opacity: 0.5;
 }
 
 .pad-canvas {

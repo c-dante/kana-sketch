@@ -1,4 +1,3 @@
-import { useState } from "preact/hooks";
 import type { Kana } from "../data/kana";
 import { samplePath } from "../stroke/sample";
 
@@ -31,16 +30,5 @@ export function ReplayButton({ onClick }: { onClick: () => void }) {
     <button class="link" onClick={onClick}>
       Replay strokes
     </button>
-  );
-}
-
-// Standalone stroke-order demo with a replay control.
-export function StrokeDemo({ kana }: { kana: Kana }) {
-  const [run, setRun] = useState(0);
-  return (
-    <div class="demo">
-      <StrokeAnimation key={run} kana={kana} class="demo-svg" />
-      <ReplayButton onClick={() => setRun(run + 1)} />
-    </div>
   );
 }

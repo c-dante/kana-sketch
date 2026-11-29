@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Kana } from "../data/kana";
 import { saveExample, type StrokeAttempt } from "../examples";
@@ -27,7 +28,13 @@ const MESSAGES: Record<MistakeReason, string> = {
 
 type View = { inked: Point[][]; rejected: Point[] | null; showHint: boolean };
 
-type Props = { kana: Kana; guide: boolean; onDone: (mistakes: MistakeTally) => void };
+type Props = {
+  kana: Kana;
+  guide: boolean;
+  revealed?: boolean;
+  onDone: (mistakes: MistakeTally) => void;
+  children?: ComponentChildren;
+};
 
 function strokePolyline(ctx: CanvasRenderingContext2D, points: Point[], color: string) {
   ctx.strokeStyle = color;
@@ -82,8 +89,9 @@ function AnswerOutline({ kana }: { kana: Kana }) {
   );
 }
 
-// Canvas the learner draws on; each stroke is graded in order, with an optional animated guide underneath.
-export function DrawPad({ kana, guide, onDone }: Props) {
+// Canvas the learner draws on; each stroke is graded in order, with an optional animated guide underneath
+// and, once revealed, the stroke animation played over the learner's ink.
+export function DrawPad({ kana, guide, revealed = false, onDone, children }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef<Point[] | null>(null);
   const [inked, setInked] = useState<Point[][]>([]);
@@ -97,7 +105,8 @@ export function DrawPad({ kana, guide, onDone }: Props) {
 
   const references = useMemo(() => kana.strokes.map(samplePath), [kana]);
   const finished = inked.length === kana.strokes.length;
-  const view: View = { inked, rejected, showHint: !finished && (guide || failsOnStroke >= FAILS_BEFORE_HINT) };
+  const locked = finished || revealed;
+  const view: View = { inked, rejected, showHint: !locked && (guide || failsOnStroke >= FAILS_BEFORE_HINT) };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -131,7 +140,7 @@ export function DrawPad({ kana, guide, onDone }: Props) {
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    if (finished) return;
+    if (locked) return;
     (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId);
     drawingRef.current = [toUnits(event)];
     setRejected(null);
@@ -156,9 +165,11 @@ export function DrawPad({ kana, guide, onDone }: Props) {
       points: drawn,
     });
     if (verdict.ok) {
-      setInked([...inked, drawn]);
+      const nowInked = [...inked, drawn];
+      setInked(nowInked);
       setFailsOnStroke(0);
       setFeedback(null);
+      if (nowInked.length === kana.strokes.length) onDone(mistakes);
       return;
     }
     setMistakes({ ...mistakes, [verdict.reason]: mistakes[verdict.reason] + 1 });
@@ -198,7 +209,7 @@ export function DrawPad({ kana, guide, onDone }: Props) {
     <div class="pad">
       <div class="pad-surface">
         {guide && <StrokeAnimation key={demoRun} kana={kana} class="pad-guide" />}
-        {finished && <AnswerOutline kana={kana} />}
+        {finished && !revealed && <AnswerOutline kana={kana} />}
         <canvas
           ref={canvasRef}
           class="pad-canvas"
@@ -210,15 +221,21 @@ export function DrawPad({ kana, guide, onDone }: Props) {
             repaint();
           }}
         />
+        {revealed && <StrokeAnimation key={demoRun} kana={kana} class="pad-reveal" />}
       </div>
-      <p class={`pad-feedback ${feedback ? "is-error" : ""}`} aria-live="polite">
-        {feedback ?? (finished ? "Done!" : `Stroke ${inked.length + 1} of ${kana.strokes.length}`)}
-      </p>
+      {!revealed && (
+        <p class={`pad-feedback ${feedback ? "is-error" : ""}`} aria-live="polite">
+          {feedback ?? (finished ? "Done!" : `Stroke ${inked.length + 1} of ${kana.strokes.length}`)}
+        </p>
+      )}
+      {children}
       <div class="pad-tools">
-        <button class="link" onClick={clear} disabled={finished}>
-          Clear
-        </button>
-        {guide && <ReplayButton onClick={() => setDemoRun(demoRun + 1)} />}
+        {!revealed && (
+          <button class="link" onClick={clear} disabled={finished}>
+            Clear
+          </button>
+        )}
+        {(guide || revealed) && <ReplayButton onClick={() => setDemoRun(demoRun + 1)} />}
         {import.meta.env.DEV && (
           <button class="link" onClick={save}>
             Save drawing
@@ -226,11 +243,6 @@ export function DrawPad({ kana, guide, onDone }: Props) {
         )}
       </div>
       {saveStatus && <p class="hint small">{saveStatus}</p>}
-      {finished && (
-        <button class="primary" onClick={() => onDone(mistakes)}>
-          Continue
-        </button>
-      )}
     </div>
   );
 }

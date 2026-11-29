@@ -41,6 +41,10 @@ verdict, and the sampled reference strokes to `examples/`. Open `/grader.html` t
 against its reference with every check's measurement, and mark each verdict as the right or wrong call.
 The grader lives in `src/stroke/grade.ts`; its limits are in `TOLERANCE`.
 
+Every labelled attempt becomes a test in `src/stroke/examples.test.ts`: `pnpm check` fails if the grader stops
+agreeing with a label. Attempts the grader is known to get wrong are listed in `KNOWN_MISSES` there; when a change
+fixes one, its test fails with a reminder to remove it from the list.
+
 Neither the endpoint nor `grader.html` is part of the production build.
 
 ## Deploying

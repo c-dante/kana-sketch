@@ -2,6 +2,7 @@ import type { Kana } from "../data/kana";
 import type { AttemptReview, StrokeAttempt } from "../examples";
 import {
   TOLERANCE,
+  align,
   centered,
   centroid,
   checkStroke,
@@ -36,11 +37,13 @@ const CHECKS: { name: CheckName; label: string; limit: string; format: (m: Strok
     about: "Your stroke's length divided by the reference's. Skipped for strokes shorter than 12 units.",
   },
   {
-    name: "meanDistance",
+    name: "shapeGap",
     label: "Shape gap",
-    limit: `≤ ${TOLERANCE.meanDistance}`,
-    format: (m) => fixed(m.meanDistance),
-    about: "Average length of the grey lines in the centred view: how far apart matching points are.",
+    limit: `≤ ${TOLERANCE.shapeGap}`,
+    format: (m) => fixed(m.shapeGap),
+    about:
+      "Average length of the grey lines in the centred view. Each line joins matching parts of the two strokes, " +
+      "so a section drawn narrower or wider than the reference doesn't throw off everything after it.",
   },
   {
     name: "startDistance",
@@ -117,8 +120,8 @@ export function AttemptCard({ kana, attempt, references, onReview }: Props) {
         </figure>
         <figure>
           <svg viewBox={`0 0 ${UNITS} ${UNITS}`} class="attempt-svg">
-            {ownShape.map((p, i) => (
-              <line x1={p.x} y1={p.y} x2={refShape[i]!.x} y2={refShape[i]!.y} class="g-pair" />
+            {align(ownShape, refShape).map(([i, j]) => (
+              <line x1={ownShape[i]!.x} y1={ownShape[i]!.y} x2={refShape[j]!.x} y2={refShape[j]!.y} class="g-pair" />
             ))}
             <path d={polyline(refShape)} class="g-ref" />
             <path d={polyline(ownShape)} class="g-drawn" />

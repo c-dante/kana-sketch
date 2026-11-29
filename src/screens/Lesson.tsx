@@ -8,17 +8,22 @@ type Step = "trace" | "recall" | "done";
 
 type Props = {
   kana: Kana;
+  next: Kana | undefined;
   dueCount: number;
   onLearned: (char: string, mistakes: MistakeTally) => void;
+  onNext: () => void;
   onReview: () => void;
   onExit: () => void;
 };
 
 // Introduce one character: trace it over an animated stroke guide, then write it from memory.
-export function Lesson({ kana, dueCount, onLearned, onReview, onExit }: Props) {
+export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onExit }: Props) {
   const [step, setStep] = useState<Step>("trace");
+  const [finishedWith, setFinishedWith] = useState<MistakeTally | null>(null);
 
-  const finishRecall = (mistakes: MistakeTally) => {
+  const continueFrom = (current: Step, mistakes: MistakeTally) => {
+    setFinishedWith(null);
+    if (current === "trace") return setStep("recall");
     onLearned(kana.char, mistakes);
     setStep("done");
   };
@@ -34,18 +39,33 @@ export function Lesson({ kana, dueCount, onLearned, onReview, onExit }: Props) {
 
       <SpeakButton kana={kana} />
 
-      {step === "trace" && <DrawPad key="trace" kana={kana} guide onDone={() => setStep("recall")} />}
-
-      {step === "recall" && <DrawPad key="recall" kana={kana} guide={false} onDone={finishRecall} />}
+      {step !== "done" && (
+        <DrawPad key={step} kana={kana} guide={step === "trace"} onDone={setFinishedWith}>
+          {finishedWith && (
+            <button class="primary" onClick={() => continueFrom(step, finishedWith)}>
+              Continue
+            </button>
+          )}
+        </DrawPad>
+      )}
 
       {step === "done" && (
         <>
           <div class="big-char">{kana.char}</div>
           <p class="hint">Learned! {kana.char} is now in your review deck.</p>
           <div class="actions">
-            <button class="primary" onClick={onReview}>
-              Review · {dueCount} due
-            </button>
+            {next ? (
+              <button class="primary" onClick={onNext}>
+                Next: {next.char} ({next.romaji})
+              </button>
+            ) : (
+              <p class="hint">That's every hiragana!</p>
+            )}
+            {dueCount > 0 && (
+              <button class={next ? "" : "primary"} onClick={onReview}>
+                Review · {dueCount} due
+              </button>
+            )}
             <button onClick={onExit}>Home</button>
           </div>
         </>

@@ -1,26 +1,32 @@
 import { useState } from "preact/hooks";
 import { DrawPad } from "../components/DrawPad";
 import { SpeakButton } from "../components/SpeakButton";
-import { StrokeDemo } from "../components/StrokeDemo";
-import { kanaFor } from "../data/kana";
+import { kanaFor, type Kana } from "../data/kana";
 import { totalMistakes, type MistakeTally } from "../stats/stats";
 
 const PASS_MAX_MISTAKES = 1;
 
-type Result = { remembered: boolean; mistakes: number | null };
+type Result = { remembered: boolean; mistakes: number };
+
+type Phase = { name: "write" } | { name: "result"; result: Result } | { name: "trace"; traced: boolean };
+
+const WRITE: Phase = { name: "write" };
 
 type Props = {
   title: string;
   initialQueue: string[];
+  next: Kana | undefined;
   onGrade: (char: string, remembered: boolean, mistakes: MistakeTally | null) => void;
+  onLearn: () => void;
   onExit: () => void;
 };
 
 // Flash-card review: hear the sound and see the romaji, write the kana, then see how it went.
-export function Review({ title, initialQueue, onGrade, onExit }: Props) {
+// A missed card must be traced over the stroke guide before it goes back in the queue.
+export function Review({ title, initialQueue, next, onGrade, onLearn, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<Result | null>(null);
+  const [phase, setPhase] = useState<Phase>(WRITE);
   const current = queue[0];
 
   if (!current) {
@@ -28,28 +34,46 @@ export function Review({ title, initialQueue, onGrade, onExit }: Props) {
       <section class="screen">
         <div class="big-char">✓</div>
         <p class="hint">{title} complete.</p>
-        <button class="primary" onClick={onExit}>
-          Home
-        </button>
+        <div class="actions">
+          {next && (
+            <button class="primary" onClick={onLearn}>
+              Learn {next.char} ({next.romaji})
+            </button>
+          )}
+          <button class={next ? "" : "primary"} onClick={onExit}>
+            Home
+          </button>
+        </div>
       </section>
     );
   }
 
   const kana = kanaFor(current);
 
-  const grade = (tally: MistakeTally | null) => {
-    const mistakes = tally && totalMistakes(tally);
-    const remembered = mistakes !== null && mistakes <= PASS_MAX_MISTAKES;
+  const grade = (tally: MistakeTally) => {
+    const mistakes = totalMistakes(tally);
+    const remembered = mistakes <= PASS_MAX_MISTAKES;
     onGrade(current, remembered, tally);
-    setResult({ remembered, mistakes });
+    setPhase({ name: "result", result: { remembered, mistakes } });
   };
 
-  const next = () => {
+  const giveUp = () => {
+    onGrade(current, false, null);
+    setPhase({ name: "trace", traced: false });
+  };
+
+  const nextCard = (remembered: boolean) => {
     const rest = queue.slice(1);
-    setQueue(result?.remembered ? rest : [...rest, current]);
-    setResult(null);
+    setQueue(remembered ? rest : [...rest, current]);
+    setPhase(WRITE);
     setAttempt(attempt + 1);
   };
+
+  const nextButton = (remembered: boolean) => (
+    <button class="primary" onClick={() => nextCard(remembered)}>
+      Next
+    </button>
+  );
 
   return (
     <section class="screen">
@@ -64,28 +88,41 @@ export function Review({ title, initialQueue, onGrade, onExit }: Props) {
 
       <SpeakButton kana={kana} playKey={attempt} />
 
-      {result ? (
-        <>
-          <StrokeDemo kana={kana} />
-          <p class={`verdict ${result.remembered ? "good" : "bad"}`}>{describe(result)}</p>
-          <button class="primary" onClick={next}>
-            Next
-          </button>
-        </>
+      {phase.name === "trace" ? (
+        <DrawPad
+          key={`${attempt}-trace`}
+          kana={kana}
+          guide
+          onDone={() => setPhase({ name: "trace", traced: true })}
+        >
+          {phase.traced ? nextButton(false) : <p class="hint">Trace it over the guide to lock it in.</p>}
+        </DrawPad>
       ) : (
-        <>
-          <DrawPad key={attempt} kana={kana} guide={false} onDone={grade} />
-          <button class="link" onClick={() => grade(null)}>
-            I don't remember. Show me
-          </button>
-        </>
+        <DrawPad key={attempt} kana={kana} guide={false} revealed={phase.name === "result"} onDone={grade}>
+          {phase.name === "result" && (
+            <>
+              <p class={`verdict ${phase.result.remembered ? "good" : "bad"}`}>{describe(phase.result)}</p>
+              {phase.result.remembered ? (
+                nextButton(true)
+              ) : (
+                <button class="primary" onClick={() => setPhase({ name: "trace", traced: false })}>
+                  Trace it
+                </button>
+              )}
+            </>
+          )}
+        </DrawPad>
+      )}
+      {phase.name === "write" && (
+        <button class="link" onClick={giveUp}>
+          I don't remember. Show me
+        </button>
       )}
     </section>
   );
 }
 
 function describe({ remembered, mistakes }: Result): string {
-  if (mistakes === null) return "No problem. It'll come back around soon.";
-  if (!remembered) return `${mistakes} mistakes. It'll come back around soon.`;
+  if (!remembered) return `${mistakes} mistakes. Trace it once, and it'll come back around soon.`;
   return mistakes === 0 ? "Perfect!" : "Got it, with one slip.";
 }

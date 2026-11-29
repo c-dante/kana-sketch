@@ -47,7 +47,9 @@ export function App() {
   const { deck } = profile;
   const due = dueChars(deck, Date.now());
   const nextChar = nextUnlearned(LESSON_ORDER, deck);
+  const next = nextChar ? kanaFor(nextChar) : undefined;
   const goHome = () => setScreen(HOME);
+  const learnNext = () => nextChar && setScreen({ name: "lesson", char: nextChar });
   const startReview = () => setScreen({ name: "review", title: "Review", queue: dueChars(deck, Date.now()) });
 
   switch (screen.name) {
@@ -55,9 +57,9 @@ export function App() {
       return (
         <Home
           deck={deck}
-          next={nextChar ? kanaFor(nextChar) : undefined}
+          next={next}
           dueCount={due.length}
-          onLearn={() => nextChar && setScreen({ name: "lesson", char: nextChar })}
+          onLearn={learnNext}
           onReview={startReview}
           onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE) })}
           onPick={(char) =>
@@ -71,8 +73,11 @@ export function App() {
     case "lesson":
       return (
         <Lesson
+          key={screen.char}
           kana={kanaFor(screen.char)}
+          next={next}
           dueCount={due.length}
+          onNext={learnNext}
           onLearned={(char, mistakes) =>
             commit((p) => {
               const now = Date.now();
@@ -88,6 +93,8 @@ export function App() {
         <Review
           title={screen.title}
           initialQueue={screen.queue}
+          next={next}
+          onLearn={learnNext}
           onGrade={(char, remembered, mistakes) =>
             commit((p) => {
               const now = Date.now();
