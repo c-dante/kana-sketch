@@ -28,9 +28,9 @@ describe("leitner deck", () => {
     expect(deck.あ).toEqual({ box: 1, due: now + INTERVALS[1]! });
   });
 
-  it("leaves the schedule alone when a card is remembered before it is due", () => {
-    const deck = { あ: { box: 3, due: now + DAY } };
-    expect(review(deck, "あ", true, now)).toEqual(deck);
+  it("restarts a card's interval without promoting it when remembered before it is due", () => {
+    const deck = review({ あ: { box: 3, due: now + DAY } }, "あ", true, now);
+    expect(deck.あ).toEqual({ box: 3, due: now + INTERVALS[3]! });
   });
 
   it("still demotes a card that is forgotten before it is due", () => {
@@ -51,14 +51,15 @@ describe("leitner deck", () => {
     expect(dueChars(deck, now)).toEqual(["い", "あ"]);
   });
 
-  it("picks practice cards from the lowest boxes first, whatever their due dates", () => {
+  it("picks practice cards that have gone longest relative to their interval, so every box comes back", () => {
+    const seen = (box: number, ago: number) => ({ box, due: now - ago + INTERVALS[box]! });
     const deck = {
-      あ: { box: 5, due: now + DAY },
-      い: { box: 1, due: now + DAY },
-      う: { box: 3, due: now - DAY },
-      え: { box: 2, due: now + DAY },
+      あ: seen(5, 30 * DAY),
+      い: seen(1, 1000),
+      う: seen(3, 2 * DAY),
+      え: seen(2, 2 * DAY),
     };
-    expect(practicePick(deck, 3).sort()).toEqual(["い", "う", "え"].sort());
+    expect(practicePick(deck, 3, now).sort()).toEqual(["あ", "う", "え"].sort());
   });
 
   it("picks the first character in lesson order that is not in the deck", () => {

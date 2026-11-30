@@ -1,5 +1,6 @@
 import { HIRAGANA, type Kana } from "../data/kana";
 import type { Deck } from "../srs/leitner";
+import type { FlashcardMode } from "./Flashcards";
 
 type Props = {
   deck: Deck;
@@ -8,6 +9,7 @@ type Props = {
   onLearn: () => void;
   onReview: () => void;
   onPractice: () => void;
+  onFlashcards: (mode: FlashcardMode) => void;
   onPick: (char: string) => void;
   onStats: () => void;
   onTransfer: () => void;
@@ -15,7 +17,7 @@ type Props = {
 };
 
 // Dashboard: learn, review, practise, see progress, or pick any character.
-export function Home({ deck, next, dueCount, onLearn, onReview, onPractice, onPick, onStats, onTransfer, onTips }: Props) {
+export function Home({ deck, next, dueCount, onLearn, onReview, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips }: Props) {
   const hasLearned = Object.keys(deck).length > 0;
   return (
     <section class="screen">
@@ -29,6 +31,15 @@ export function Home({ deck, next, dueCount, onLearn, onReview, onPractice, onPi
         </button>
         <button onClick={onPractice} disabled={!hasLearned}>
           Practice
+        </button>
+      </div>
+      <div class="actions">
+        <span class="hint">Flashcards:</span>
+        <button onClick={() => onFlashcards("read")} disabled={!hasLearned}>
+          Read it
+        </button>
+        <button onClick={() => onFlashcards("listen")} disabled={!hasLearned}>
+          Hear it
         </button>
       </div>
 

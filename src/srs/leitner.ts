@@ -21,12 +21,11 @@ export function introduce(deck: Deck, char: string, now: number): Deck {
   return { ...deck, [char]: { box: 1, due: now } };
 }
 
-// Move a due card up a box when remembered; any card back to box 1 when forgotten.
+// Move a due card up a box when remembered (an early one restarts its interval); any card back to box 1 when forgotten.
 export function review(deck: Deck, char: string, remembered: boolean, now: number): Deck {
   const card = deck[char];
   if (!card) throw new Error(`"${char}" is not in the deck; call introduce() first`);
-  if (remembered && card.due > now) return deck;
-  const box = remembered ? Math.min(card.box + 1, MAX_BOX) : 1;
+  const box = !remembered ? 1 : card.due > now ? card.box : Math.min(card.box + 1, MAX_BOX);
   return { ...deck, [char]: { box, due: now + INTERVALS[box]! } };
 }
 
@@ -43,16 +42,21 @@ export function nextUnlearned(order: string[], deck: Deck): string | undefined {
   return order.find((char) => !deck[char]);
 }
 
-// Up to `count` learned characters for unscheduled practice, weakest boxes first, in shuffled order.
-export function practicePick(deck: Deck, count: number, random = Math.random): string[] {
-  const shuffle = <T>(items: T[]) =>
-    items
-      .map((item) => ({ item, key: random() }))
-      .sort((a, b) => a.key - b.key)
-      .map(({ item }) => item);
-  const weakestFirst = shuffle(Object.entries(deck))
-    .sort(([, a], [, b]) => a.box - b.box)
+// How far through its interval a card is since it was last reviewed: 1 means due now, above 1 overdue.
+export function staleness(card: Card, now: number): number {
+  const interval = INTERVALS[card.box];
+  if (!interval) throw new Error(`Card box ${card.box} has no interval; boxes run 1 to ${MAX_BOX}`);
+  return (now - (card.due - interval)) / interval;
+}
+
+// Up to `count` learned characters for unscheduled practice, stalest first, in shuffled order.
+export function practicePick(deck: Deck, count: number, now: number, random = Math.random): string[] {
+  const stalest = Object.entries(deck)
+    .sort(([, a], [, b]) => staleness(b, now) - staleness(a, now))
     .slice(0, count)
     .map(([char]) => char);
-  return shuffle(weakestFirst);
+  return stalest
+    .map((char) => ({ char, key: random() }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ char }) => char);
 }

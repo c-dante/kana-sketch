@@ -202,6 +202,48 @@ button.link {
   color: var(--bad);
 }
 
+.flash-strokes {
+  opacity: 1;
+}
+
+.choices {
+  width: min(100%, 340px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.choice {
+  padding: 0.7rem;
+}
+
+.choice-romaji {
+  font-size: 1.6rem;
+}
+
+.choice-char {
+  font-size: 2.6rem;
+  line-height: 1.2;
+}
+
+.choice:disabled {
+  opacity: 1;
+}
+
+.choice.good {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.choice.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.choice.faded {
+  opacity: 0.4;
+}
+
 .grid {
   width: 100%;
   display: grid;

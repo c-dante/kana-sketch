@@ -3,6 +3,7 @@ import { LESSON_ORDER, kanaFor } from "./data/kana";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
+import { Flashcards, type FlashcardMode } from "./screens/Flashcards";
 import { Home } from "./screens/Home";
 import { ImportConfirm } from "./screens/ImportConfirm";
 import { Lesson } from "./screens/Lesson";
@@ -19,6 +20,7 @@ type Screen =
   | { name: "home" }
   | { name: "lesson"; char: string }
   | { name: "review"; title: string; queue: string[] }
+  | { name: "flashcards"; mode: FlashcardMode; queue: string[] }
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
@@ -61,7 +63,8 @@ export function App() {
           dueCount={due.length}
           onLearn={learnNext}
           onReview={startReview}
-          onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE) })}
+          onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
+          onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
           onPick={(char) =>
             setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char] } : { name: "lesson", char })
           }
@@ -105,6 +108,8 @@ export function App() {
           onExit={goHome}
         />
       );
+    case "flashcards":
+      return <Flashcards key={screen.mode} mode={screen.mode} initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
     case "stats":
       return <Stats profile={profile} onExit={goHome} />;
     case "tips":
