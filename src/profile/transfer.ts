@@ -24,7 +24,9 @@ type PackedStats = [
   lastPracticedOffset: number,
 ];
 type PackedEntry = [] | PackedCard | [...PackedCard, ...PackedStats];
-type Packed = { v: number; base: number; kana: PackedEntry[] };
+// full (last finished "Review all", minutes after base) is optional, so codes without it, and app versions that
+// don't know it, still work with the same version number.
+type Packed = { v: number; base: number; kana: PackedEntry[]; full?: number };
 
 async function pipeBytes(bytes: Uint8Array, transform: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(transform);
@@ -49,6 +51,7 @@ function pack(profile: Profile): Packed {
   const times = [
     ...Object.values(profile.deck).map((c) => toMinute(c.due)),
     ...Object.values(profile.stats).flatMap((s) => (s.lastPracticed === null ? [] : [toMinute(s.lastPracticed)])),
+    ...(profile.lastFullReview === undefined ? [] : [toMinute(profile.lastFullReview)]),
   ];
   const base = times.length ? Math.min(...times) : 0;
 
@@ -61,7 +64,9 @@ function pack(profile: Profile): Packed {
     const last = st.lastPracticed === null ? NEVER : toMinute(st.lastPracticed) - base;
     return [...packedCard, st.drawn, st.clean, order, direction, position, shape, st.reviews, st.remembered, last];
   });
-  return { v: VERSION, base, kana };
+  const packed: Packed = { v: VERSION, base, kana };
+  if (profile.lastFullReview !== undefined) packed.full = toMinute(profile.lastFullReview) - base;
+  return packed;
 }
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
@@ -104,8 +109,10 @@ export async function decodeProfile(code: string): Promise<Profile> {
   if (packed?.v !== VERSION) throw new Error(`Unsupported transfer code version ${packed?.v}; update the app on this device`);
   if (!isCount(packed.base) || !Array.isArray(packed.kana) || packed.kana.length !== LESSON_ORDER.length)
     throw new Error(DAMAGED);
+  if (packed.full !== undefined && !isCount(packed.full)) throw new Error(DAMAGED);
 
   const profile: Profile = { deck: {}, stats: {} };
+  if (packed.full !== undefined) profile.lastFullReview = (packed.base + packed.full) * MINUTE;
   packed.kana.forEach((entry, i) => {
     const char = LESSON_ORDER[i]!;
     if (!Array.isArray(entry) || ![0, 2, 11].includes(entry.length) || !entry.every(Number.isInteger))
