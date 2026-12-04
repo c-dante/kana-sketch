@@ -16,15 +16,18 @@ type Props = {
   title: string;
   initialQueue: string[];
   next: Kana | undefined;
-  onGrade: (char: string, remembered: boolean, mistakes: MistakeTally | null) => void;
+  // retry is true when a card missed earlier in this session comes round again; only the first try moves it.
+  onGrade: (char: string, remembered: boolean, mistakes: MistakeTally | null, retry: boolean) => void;
+  onComplete?: () => void;
   onLearn: () => void;
   onExit: () => void;
 };
 
 // Flash-card review: hear the sound and see the romaji, write the kana, then see how it went.
 // A missed card must be traced over the stroke guide before it goes back in the queue.
-export function Review({ title, initialQueue, next, onGrade, onLearn, onExit }: Props) {
+export function Review({ title, initialQueue, next, onGrade, onComplete, onLearn, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
+  const [missed, setMissed] = useState<ReadonlySet<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>(WRITE);
   const current = queue[0];
@@ -53,18 +56,21 @@ export function Review({ title, initialQueue, next, onGrade, onLearn, onExit }: 
   const grade = (tally: MistakeTally) => {
     const mistakes = totalMistakes(tally);
     const remembered = mistakes <= PASS_MAX_MISTAKES;
-    onGrade(current, remembered, tally);
+    onGrade(current, remembered, tally, missed.has(current));
+    if (!remembered) setMissed(new Set(missed).add(current));
     setPhase({ name: "result", result: { remembered, mistakes } });
   };
 
   const giveUp = () => {
-    onGrade(current, false, null);
+    onGrade(current, false, null, missed.has(current));
+    setMissed(new Set(missed).add(current));
     setPhase({ name: "trace", traced: false });
   };
 
   const nextCard = (remembered: boolean) => {
     const rest = queue.slice(1);
     setQueue(remembered ? rest : [...rest, current]);
+    if (remembered && rest.length === 0) onComplete?.();
     setPhase(WRITE);
     setAttempt(attempt + 1);
   };

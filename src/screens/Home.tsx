@@ -8,6 +8,8 @@ type Props = {
   dueCount: number;
   onLearn: () => void;
   onReview: () => void;
+  fullReviewSuggested: boolean;
+  onReviewAll: () => void;
   onPractice: () => void;
   onFlashcards: (mode: FlashcardMode) => void;
   onPick: (char: string) => void;
@@ -17,7 +19,7 @@ type Props = {
 };
 
 // Dashboard: learn, review, practise, see progress, or pick any character.
-export function Home({ deck, next, dueCount, onLearn, onReview, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips }: Props) {
+export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips }: Props) {
   const hasLearned = Object.keys(deck).length > 0;
   return (
     <section class="screen">
@@ -32,7 +34,13 @@ export function Home({ deck, next, dueCount, onLearn, onReview, onPractice, onFl
         <button onClick={onPractice} disabled={!hasLearned}>
           Practice
         </button>
+        <button onClick={onReviewAll} disabled={!hasLearned}>
+          Review all · {Object.keys(deck).length}
+        </button>
       </div>
+      {hasLearned && fullReviewSuggested && (
+        <p class="hint">It's been a week or more since you wrote every character. Try Review all.</p>
+      )}
       <div class="actions">
         <span class="hint">Flashcards:</span>
         <button onClick={() => onFlashcards("read")} disabled={!hasLearned}>

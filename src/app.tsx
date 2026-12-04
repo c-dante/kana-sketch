@@ -11,7 +11,7 @@ import { Review } from "./screens/Review";
 import { Stats } from "./screens/Stats";
 import { Tips } from "./screens/Tips";
 import { Transfer } from "./screens/Transfer";
-import { dueChars, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
+import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
 import { recordDrawing, recordReview } from "./stats/stats";
 
 const PRACTICE_SIZE = 10;
@@ -19,7 +19,7 @@ const PRACTICE_SIZE = 10;
 type Screen =
   | { name: "home" }
   | { name: "lesson"; char: string }
-  | { name: "review"; title: string; queue: string[] }
+  | { name: "review"; title: string; queue: string[]; full?: boolean }
   | { name: "flashcards"; mode: FlashcardMode; queue: string[] }
   | { name: "stats" }
   | { name: "transfer" }
@@ -63,6 +63,8 @@ export function App() {
           dueCount={due.length}
           onLearn={learnNext}
           onReview={startReview}
+          fullReviewSuggested={fullReviewSuggested(profile.lastFullReview, Date.now())}
+          onReviewAll={() => setScreen({ name: "review", title: "Review all", queue: allChars(deck), full: true })}
           onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
           onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
           onPick={(char) =>
@@ -84,7 +86,7 @@ export function App() {
           onLearned={(char, mistakes) =>
             commit((p) => {
               const now = Date.now();
-              return { deck: introduce(p.deck, char, now), stats: recordDrawing(p.stats, char, mistakes, now) };
+              return { ...p, deck: introduce(p.deck, char, now), stats: recordDrawing(p.stats, char, mistakes, now) };
             })
           }
           onReview={startReview}
@@ -94,17 +96,20 @@ export function App() {
     case "review":
       return (
         <Review
+          key={screen.title}
           title={screen.title}
           initialQueue={screen.queue}
           next={next}
           onLearn={learnNext}
-          onGrade={(char, remembered, mistakes) =>
+          onGrade={(char, remembered, mistakes, retry) =>
             commit((p) => {
               const now = Date.now();
               const drawn = mistakes ? recordDrawing(p.stats, char, mistakes, now) : p.stats;
-              return { deck: review(p.deck, char, remembered, now), stats: recordReview(drawn, char, remembered, now) };
+              if (retry) return { ...p, stats: drawn };
+              return { ...p, deck: review(p.deck, char, remembered, now), stats: recordReview(drawn, char, remembered, now) };
             })
           }
+          onComplete={screen.full ? () => commit((p) => ({ ...p, lastFullReview: Date.now() })) : undefined}
           onExit={goHome}
         />
       );

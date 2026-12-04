@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, INTERVALS, MAX_BOX, WELL_KNOWN_BOX, dueChars, introduce, nextUnlearned, practicePick, review } from "./leitner";
+import { DAY, FULL_REVIEW_EVERY, INTERVALS, MAX_BOX, WELL_KNOWN_BOX, allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./leitner";
 
 const now = 1_000_000;
 
@@ -23,9 +23,23 @@ describe("leitner deck", () => {
     expect(deck.あ?.box).toBe(MAX_BOX);
   });
 
-  it("sends forgotten cards back to box 1", () => {
+  it("drops a forgotten card one box and brings it back after box 1's interval", () => {
     const deck = review({ あ: { box: 4, due: now } }, "あ", false, now);
-    expect(deck.あ).toEqual({ box: 1, due: now + INTERVALS[1]! });
+    expect(deck.あ).toEqual({ box: 3, due: now + INTERVALS[1]! });
+  });
+
+  it("keeps a forgotten box 1 card in box 1", () => {
+    expect(review({ あ: { box: 1, due: now } }, "あ", false, now).あ?.box).toBe(1);
+  });
+
+  it("promotes a relearned card back to its old box once it comes due", () => {
+    const forgotten = review({ あ: { box: MAX_BOX, due: now } }, "あ", false, now);
+    const later = now + INTERVALS[1]!;
+    expect(review(forgotten, "あ", true, later).あ).toEqual({ box: MAX_BOX, due: later + INTERVALS[MAX_BOX]! });
+  });
+
+  it("brings nothing back more than a week after it was last seen", () => {
+    expect(Math.max(...Object.values(INTERVALS))).toBeLessThanOrEqual(7 * DAY);
   });
 
   it("restarts a card's interval without promoting it when remembered before it is due", () => {
@@ -35,7 +49,7 @@ describe("leitner deck", () => {
 
   it("still demotes a card that is forgotten before it is due", () => {
     const deck = review({ あ: { box: 3, due: now + DAY } }, "あ", false, now);
-    expect(deck.あ?.box).toBe(1);
+    expect(deck.あ?.box).toBe(2);
   });
 
   it("rejects reviewing a card that was never introduced", () => {
@@ -93,6 +107,17 @@ describe("leitner deck", () => {
       expect(new Set(picked).size).toBe(picked.length);
       expect(picked).toHaveLength(weak.length + known.length);
     });
+  });
+
+  it("lists every learned character once for a full review", () => {
+    const deck = { あ: { box: 1, due: now }, い: { box: 5, due: now + DAY }, う: { box: 3, due: now - DAY } };
+    expect(allChars(deck).sort()).toEqual(["あ", "い", "う"].sort());
+  });
+
+  it("suggests a full review when there has never been one or the last is a week old", () => {
+    expect(fullReviewSuggested(undefined, now)).toBe(true);
+    expect(fullReviewSuggested(now - FULL_REVIEW_EVERY + 1, now)).toBe(false);
+    expect(fullReviewSuggested(now - FULL_REVIEW_EVERY, now)).toBe(true);
   });
 
   it("picks the first character in lesson order that is not in the deck", () => {
