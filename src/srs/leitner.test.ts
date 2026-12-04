@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, INTERVALS, MAX_BOX, dueChars, introduce, nextUnlearned, practicePick, review } from "./leitner";
+import { DAY, INTERVALS, MAX_BOX, WELL_KNOWN_BOX, dueChars, introduce, nextUnlearned, practicePick, review } from "./leitner";
 
 const now = 1_000_000;
 
@@ -60,6 +60,39 @@ describe("leitner deck", () => {
       え: seen(2, 2 * DAY),
     };
     expect(practicePick(deck, 3, now).sort()).toEqual(["あ", "う", "え"].sort());
+  });
+
+  describe("practice mix", () => {
+    const seen = (box: number, ago: number) => ({ box, due: now - ago + INTERVALS[box]! });
+    const weak = "かきくけこさしすせそ";
+    const known = "たちつてと";
+    const deck = Object.fromEntries([
+      ...[...weak].map((char) => [char, seen(1, DAY)]),
+      ...[...known].map((char) => [char, seen(MAX_BOX, DAY)]),
+    ]);
+
+    it("saves slots for well-known characters even when weaker ones are far staler", () => {
+      const picked = practicePick(deck, 10, now);
+      expect(picked.filter((char) => known.includes(char))).toHaveLength(3);
+      expect(picked.filter((char) => weak.includes(char))).toHaveLength(7);
+    });
+
+    it("samples different well-known characters across sessions", () => {
+      const seenKnown = new Set<string>();
+      for (let i = 0; i < 50; i++) practicePick(deck, 10, now).forEach((char) => known.includes(char) && seenKnown.add(char));
+      expect(seenKnown.size).toBe(known.length);
+    });
+
+    it("fills unused well-known slots with the stalest characters", () => {
+      const small = { あ: seen(WELL_KNOWN_BOX, DAY), い: seen(1, DAY), う: seen(1, 2 * DAY), え: seen(2, 3 * DAY), お: seen(2, 0) };
+      expect(practicePick(small, 4, now).sort()).toEqual(["あ", "い", "う", "え"].sort());
+    });
+
+    it("never repeats a character and returns the whole deck when it is smaller than the session", () => {
+      const picked = practicePick(deck, 100, now);
+      expect(new Set(picked).size).toBe(picked.length);
+      expect(picked).toHaveLength(weak.length + known.length);
+    });
   });
 
   it("picks the first character in lesson order that is not in the deck", () => {

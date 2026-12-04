@@ -10,7 +10,7 @@ export const INTERVALS: Record<number, number> = {
   2: DAY,
   3: 3 * DAY,
   4: 7 * DAY,
-  5: 21 * DAY,
+  5: 14 * DAY,
 };
 
 export const MAX_BOX = 5;
@@ -49,14 +49,24 @@ export function staleness(card: Card, now: number): number {
   return (now - (card.due - interval)) / interval;
 }
 
-// Up to `count` learned characters for unscheduled practice, stalest first, in shuffled order.
+// Characters in this box or above count as well known; practice always saves a share of its slots for them.
+export const WELL_KNOWN_BOX = 4;
+export const WELL_KNOWN_SHARE = 0.3;
+
+// Up to `count` learned characters for unscheduled practice, in shuffled order. Most slots go to the stalest
+// characters; about WELL_KNOWN_SHARE of them go to a random sample of well-known ones, which would otherwise
+// never be stale enough to make the cut. Slots the well-known pool can't fill go to the stalest.
 export function practicePick(deck: Deck, count: number, now: number, random = Math.random): string[] {
-  const stalest = Object.entries(deck)
-    .sort(([, a], [, b]) => staleness(b, now) - staleness(a, now))
-    .slice(0, count)
-    .map(([char]) => char);
-  return stalest
-    .map((char) => ({ char, key: random() }))
+  const stalestFirst = Object.keys(deck).sort((a, b) => staleness(deck[b]!, now) - staleness(deck[a]!, now));
+  const wellKnown = stalestFirst.filter((char) => deck[char]!.box >= WELL_KNOWN_BOX);
+  const sampled = shuffle(wellKnown, random).slice(0, Math.round(count * WELL_KNOWN_SHARE));
+  const stalest = stalestFirst.filter((char) => !sampled.includes(char)).slice(0, count - sampled.length);
+  return shuffle([...stalest, ...sampled], random);
+}
+
+function shuffle<T>(items: T[], random: () => number): T[] {
+  return items
+    .map((item) => ({ item, key: random() }))
     .sort((a, b) => a.key - b.key)
-    .map(({ char }) => char);
+    .map(({ item }) => item);
 }
