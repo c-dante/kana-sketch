@@ -3,6 +3,9 @@ import { LESSON_ORDER, kanaFor } from "./data/kana";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
+import { WhatsNew } from "./components/WhatsNew";
+import { whatsNew } from "./changelog";
+import { Changelog } from "./screens/Changelog";
 import { Flashcards, type FlashcardMode } from "./screens/Flashcards";
 import { Home } from "./screens/Home";
 import { ImportConfirm } from "./screens/ImportConfirm";
@@ -13,6 +16,7 @@ import { Tips } from "./screens/Tips";
 import { Transfer } from "./screens/Transfer";
 import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
 import { recordDrawing, recordReview } from "./stats/stats";
+import { RELEASES, lastSeenVersion, markVersionSeen } from "./version";
 
 const PRACTICE_SIZE = 10;
 
@@ -24,6 +28,7 @@ type Screen =
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
+  | { name: "changelog" }
   | { name: "import"; code: string };
 
 const HOME: Screen = { name: "home" };
@@ -35,9 +40,28 @@ function initialScreen(): Screen {
 
 const clearImportHash = () => history.replaceState(null, "", location.pathname + location.search);
 
+// Releases to announce on this load. A brand-new learner is marked up to date straight away, so later updates show.
+function unseenReleases(profile: Profile) {
+  const unseen = whatsNew(RELEASES, lastSeenVersion(), Object.keys(profile.deck).length > 0);
+  if (unseen.length === 0) markVersionSeen();
+  return unseen;
+}
+
 export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [screen, setScreen] = useState<Screen>(initialScreen);
+  const [unseen, setUnseen] = useState(() => unseenReleases(profile));
+
+  const popup = unseen.length > 0 && (
+    <WhatsNew
+      releases={unseen}
+      onClose={() => {
+        markVersionSeen();
+        setUnseen([]);
+      }}
+      onChangelog={() => setScreen({ name: "changelog" })}
+    />
+  );
 
   const commit = (update: (profile: Profile) => Profile) =>
     setProfile((current) => {
@@ -54,87 +78,99 @@ export function App() {
   const learnNext = () => nextChar && setScreen({ name: "lesson", char: nextChar });
   const startReview = () => setScreen({ name: "review", title: "Review", queue: dueChars(deck, Date.now()) });
 
-  switch (screen.name) {
-    case "home":
-      return (
-        <Home
-          deck={deck}
-          next={next}
-          dueCount={due.length}
-          onLearn={learnNext}
-          onReview={startReview}
-          fullReviewSuggested={fullReviewSuggested(profile.lastFullReview, Date.now())}
-          onReviewAll={() => setScreen({ name: "review", title: "Review all", queue: allChars(deck), full: true })}
-          onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
-          onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
-          onPick={(char) =>
-            setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char] } : { name: "lesson", char })
-          }
-          onStats={() => setScreen({ name: "stats" })}
-          onTransfer={() => setScreen({ name: "transfer" })}
-          onTips={() => setScreen({ name: "tips" })}
-        />
-      );
-    case "lesson":
-      return (
-        <Lesson
-          key={screen.char}
-          kana={kanaFor(screen.char)}
-          next={next}
-          dueCount={due.length}
-          onNext={learnNext}
-          onLearned={(char, mistakes) =>
-            commit((p) => {
-              const now = Date.now();
-              return { ...p, deck: introduce(p.deck, char, now), stats: recordDrawing(p.stats, char, mistakes, now) };
-            })
-          }
-          onReview={startReview}
-          onExit={goHome}
-        />
-      );
-    case "review":
-      return (
-        <Review
-          key={screen.title}
-          title={screen.title}
-          initialQueue={screen.queue}
-          next={next}
-          onLearn={learnNext}
-          onGrade={(char, remembered, mistakes, retry) =>
-            commit((p) => {
-              const now = Date.now();
-              const drawn = mistakes ? recordDrawing(p.stats, char, mistakes, now) : p.stats;
-              if (retry) return { ...p, stats: drawn };
-              return { ...p, deck: review(p.deck, char, remembered, now), stats: recordReview(drawn, char, remembered, now) };
-            })
-          }
-          onComplete={screen.full ? () => commit((p) => ({ ...p, lastFullReview: Date.now() })) : undefined}
-          onExit={goHome}
-        />
-      );
-    case "flashcards":
-      return <Flashcards key={screen.mode} mode={screen.mode} initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
-    case "stats":
-      return <Stats profile={profile} onExit={goHome} />;
-    case "tips":
-      return <Tips onExit={goHome} />;
-    case "transfer":
-      return <Transfer profile={profile} onImport={(code) => setScreen({ name: "import", code })} onExit={goHome} />;
-    case "import":
-      return (
-        <ImportConfirm
-          code={screen.code}
-          onConfirm={(imported) => {
-            commit(() => imported);
-            clearImportHash();
-            goHome();
-          }}
-          onCancel={() => {
-            clearImportHash();
-            goHome();
-          }}
-        />
-      );
+  return (
+    <>
+      {popup}
+      {renderScreen()}
+    </>
+  );
+
+  function renderScreen() {
+    switch (screen.name) {
+      case "home":
+        return (
+          <Home
+            deck={deck}
+            next={next}
+            dueCount={due.length}
+            onLearn={learnNext}
+            onReview={startReview}
+            fullReviewSuggested={fullReviewSuggested(profile.lastFullReview, Date.now())}
+            onReviewAll={() => setScreen({ name: "review", title: "Review all", queue: allChars(deck), full: true })}
+            onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
+            onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
+            onPick={(char) =>
+              setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char] } : { name: "lesson", char })
+            }
+            onStats={() => setScreen({ name: "stats" })}
+            onTransfer={() => setScreen({ name: "transfer" })}
+            onTips={() => setScreen({ name: "tips" })}
+            onChangelog={() => setScreen({ name: "changelog" })}
+          />
+        );
+      case "lesson":
+        return (
+          <Lesson
+            key={screen.char}
+            kana={kanaFor(screen.char)}
+            next={next}
+            dueCount={due.length}
+            onNext={learnNext}
+            onLearned={(char, mistakes) =>
+              commit((p) => {
+                const now = Date.now();
+                return { ...p, deck: introduce(p.deck, char, now), stats: recordDrawing(p.stats, char, mistakes, now) };
+              })
+            }
+            onReview={startReview}
+            onExit={goHome}
+          />
+        );
+      case "review":
+        return (
+          <Review
+            key={screen.title}
+            title={screen.title}
+            initialQueue={screen.queue}
+            next={next}
+            onLearn={learnNext}
+            onGrade={(char, remembered, mistakes, retry) =>
+              commit((p) => {
+                const now = Date.now();
+                const drawn = mistakes ? recordDrawing(p.stats, char, mistakes, now) : p.stats;
+                if (retry) return { ...p, stats: drawn };
+                return { ...p, deck: review(p.deck, char, remembered, now), stats: recordReview(drawn, char, remembered, now) };
+              })
+            }
+            onComplete={screen.full ? () => commit((p) => ({ ...p, lastFullReview: Date.now() })) : undefined}
+            onExit={goHome}
+          />
+        );
+      case "flashcards":
+        return <Flashcards key={screen.mode} mode={screen.mode} initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
+      case "stats":
+        return <Stats profile={profile} onExit={goHome} />;
+      case "tips":
+        return <Tips onExit={goHome} />;
+      case "changelog":
+        return <Changelog onExit={goHome} />;
+      case "transfer":
+        return <Transfer profile={profile} onImport={(code) => setScreen({ name: "import", code })} onExit={goHome} />;
+      case "import":
+        return (
+          <ImportConfirm
+            code={screen.code}
+            onConfirm={(imported) => {
+              commit(() => imported);
+              clearImportHash();
+              goHome();
+            }}
+            onCancel={() => {
+              clearImportHash();
+              goHome();
+            }}
+          />
+        );
+    }
   }
 }

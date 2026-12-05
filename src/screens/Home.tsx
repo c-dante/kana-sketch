@@ -1,5 +1,6 @@
 import { HIRAGANA, type Kana } from "../data/kana";
 import type { Deck } from "../srs/leitner";
+import { APP_COMMIT, APP_VERSION } from "../version";
 import type { FlashcardMode } from "./Flashcards";
 
 type Props = {
@@ -16,10 +17,11 @@ type Props = {
   onStats: () => void;
   onTransfer: () => void;
   onTips: () => void;
+  onChangelog: () => void;
 };
 
 // Dashboard: learn, review, practise, see progress, or pick any character.
-export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips }: Props) {
+export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onChangelog }: Props) {
   const hasLearned = Object.keys(deck).length > 0;
   return (
     <section class="screen">
@@ -77,6 +79,12 @@ export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSugges
       </nav>
 
       <footer class="credits">
+        <p>
+          Version {APP_VERSION} ({APP_COMMIT}) ·{" "}
+          <button class="link" onClick={onChangelog}>
+            What's new
+          </button>
+        </p>
         <p>
           Enjoying Kana Sketch?{" "}
           <button class="link" onClick={onTips}>
