@@ -27,6 +27,17 @@ describe("profile transfer code", () => {
     expect(await decodeProfile(await encodeProfile(profile))).toEqual(profile);
   });
 
+  it("round-trips when the last full review was, including when it is the earliest time in the profile", async () => {
+    const profile = { ...fullProfile(), lastFullReview: 28_000_000 * MINUTE };
+    expect(await decodeProfile(await encodeProfile(profile))).toEqual(profile);
+  });
+
+  it("still reads codes made before the last full review was included", async () => {
+    const profile = fullProfile();
+    const decoded = await decodeProfile(await encodeProfile(profile));
+    expect(decoded.lastFullReview).toBeUndefined();
+  });
+
   it("keeps a fully learned profile small enough for a phone-scannable QR code", async () => {
     expect((await encodeProfile(fullProfile())).length).toBeLessThan(1200);
   });
