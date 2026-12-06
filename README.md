@@ -47,6 +47,12 @@ fixes one, its test fails with a reminder to remove it from the list.
 
 Neither the endpoint nor `grader.html` is part of the production build.
 
+## Releasing
+
+Bump `version` in `package.json` and add a matching entry at the top of [`CHANGELOG.md`](CHANGELOG.md), written for
+learners. `pnpm check` fails if the two don't match. The app shows its version and build commit on the home screen,
+and on the first load after an update it pops up every changelog entry the learner hasn't seen yet.
+
 ## Deploying
 
 Every push to `main` runs `.github/workflows/deploy.yml`: install, `pnpm strokes`, `pnpm check`, `pnpm build`, then publish

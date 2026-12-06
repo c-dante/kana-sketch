@@ -409,3 +409,44 @@ label.button {
   font-size: 1.2rem;
   white-space: nowrap;
 }
+
+.modal {
+  width: min(92vw, 420px);
+  max-height: 85vh;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.modal::backdrop {
+  background: rgb(43 38 34 / 0.4);
+}
+
+.modal-body {
+  max-height: 55vh;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+
+.releases {
+  width: 100%;
+}
+
+.release-title {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.release-date {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 0.85rem;
+}
+
+.release ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.45;
+}
