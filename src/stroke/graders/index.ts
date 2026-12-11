@@ -1,7 +1,8 @@
 import type { Grader } from "../grader";
 import { alignmentGrader } from "./alignment";
+import { structureGrader } from "./structure";
 
-export const GRADERS: Grader[] = [alignmentGrader];
+export const GRADERS: Grader[] = [alignmentGrader, structureGrader];
 
 export const DEFAULT_GRADER = alignmentGrader;
 

@@ -13,7 +13,7 @@ export type StrokeInput = { drawn: Point[]; accepted: Point[][]; references: Poi
 export type Check = { label: string; value: string; limit: string; passed: boolean; about: string };
 
 export type Shape =
-  | { kind: "line"; points: Point[]; role: "reference" | "drawn" | "pair" | "other" }
+  | { kind: "line"; points: Point[]; role: "reference" | "drawn" | "pair" | "accepted" | "other" }
   | { kind: "dot"; at: Point; role: "reference" | "drawn" };
 
 export type Figure = { caption: string; shapes: Shape[] };

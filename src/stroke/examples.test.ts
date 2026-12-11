@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { replayAttempts, type DrawingExample } from "../examples";
-import { DEFAULT_GRADER } from "./graders";
+import { GRADERS } from "./graders";
 
 const EXAMPLES_DIR = new URL("../../examples/", import.meta.url);
 
-const KNOWN_MISSES = new Set([
-  "2026-11-22T07-03-33-631Z-え.json#1",
-  "2026-11-28T21-12-01-675Z-か.json#2",
-]);
+const KNOWN_MISSES: Record<string, Set<string>> = {
+  alignment: new Set(["2026-11-22T07-03-33-631Z-え.json#1", "2026-11-28T21-12-01-675Z-か.json#2"]),
+  structure: new Set(["2026-11-28T21-12-34-853Z-き.json#3"]),
+};
 
 const labelled = readdirSync(EXAMPLES_DIR)
   .filter((file) => file.endsWith(".json"))
@@ -20,16 +20,21 @@ const labelled = readdirSync(EXAMPLES_DIR)
     );
   });
 
-describe(`${DEFAULT_GRADER.name} grader against labelled drawings in examples/`, () => {
-  it("has every known miss still present and labelled", () => {
-    const ids = new Set(labelled.map((l) => l.id));
-    expect([...KNOWN_MISSES].filter((id) => !ids.has(id))).toEqual([]);
-  });
+for (const grader of GRADERS) {
+  describe(`${grader.name} grader against labelled drawings in examples/`, () => {
+    const misses = KNOWN_MISSES[grader.id];
 
-  for (const { id, char, attempt, input, label } of labelled) {
-    const test = KNOWN_MISSES.has(id) ? it.fails : it;
-    test(`${label}s ${id} (${char} stroke ${attempt.expectedStroke + 1})`, () => {
-      expect(DEFAULT_GRADER.judge(input).ok ? "accept" : "reject").toBe(label);
+    it("has a known-miss list, and every miss on it is still present and labelled", () => {
+      expect(misses, `add ${grader.id} to KNOWN_MISSES, even with an empty set`).toBeDefined();
+      const ids = new Set(labelled.map((l) => l.id));
+      expect([...(misses ?? [])].filter((id) => !ids.has(id))).toEqual([]);
     });
-  }
-});
+
+    for (const { id, char, attempt, input, label } of labelled) {
+      const test = misses?.has(id) ? it.fails : it;
+      test(`${label}s ${id} (${char} stroke ${attempt.expectedStroke + 1})`, () => {
+        expect(grader.judge(input).ok ? "accept" : "reject").toBe(label);
+      });
+    }
+  });
+}
