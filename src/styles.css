@@ -320,6 +320,12 @@ button.link {
   justify-content: center;
 }
 
+.grader-pick {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .pad-answer {
   position: absolute;
   inset: 0;

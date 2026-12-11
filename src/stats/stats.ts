@@ -1,4 +1,4 @@
-import type { MistakeReason } from "../stroke/grade";
+import type { MistakeReason } from "../stroke/grader";
 
 export type MistakeTally = Record<MistakeReason, number>;
 

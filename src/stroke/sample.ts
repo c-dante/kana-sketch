@@ -1,4 +1,4 @@
-import type { Point } from "./grade";
+import type { Point } from "./geometry";
 
 const POINTS_PER_PATH = 64;
 const cache = new Map<string, Point[]>();

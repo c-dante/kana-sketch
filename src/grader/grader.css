@@ -84,13 +84,25 @@
   gap: 0.6rem;
 }
 
-.attempt.agree {
+.attempt.accept {
   border-color: var(--good);
 }
 
-.attempt.disagree {
+.attempt.reject {
   border-color: var(--bad);
-  box-shadow: 0 0 0 1px var(--bad);
+}
+
+.grader-section {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.grader-score {
+  font-size: 0.8rem;
+  text-align: left;
 }
 
 .attempt-header {
@@ -113,10 +125,6 @@
 
 .verdict-chip.bad {
   background: #f6d5d5;
-}
-
-.verdict-chip.changed {
-  background: #f6efd2;
 }
 
 .attempt-views {
@@ -150,12 +158,17 @@
   stroke-linejoin: round;
 }
 
-.g-ref-other {
+.g-other {
   stroke: #ece6dc;
   stroke-width: 3;
 }
 
-.g-ref {
+.g-accepted {
+  stroke: #b9b2a8;
+  stroke-width: 2;
+}
+
+.g-reference {
   stroke: var(--ref);
   stroke-width: 3;
   opacity: 0.8;
@@ -171,19 +184,22 @@
   stroke-width: 0.4;
 }
 
-.g-offset {
-  stroke: #555;
-  stroke-width: 0.6;
-  stroke-dasharray: 1.5 1;
+.attempt-svg .g-mark {
+  fill: none;
+  stroke: #e88c32;
+  stroke-width: 0.8;
+  stroke-dasharray: 2 1.5;
 }
 
-.g-ref-start,
-.g-ref-centre {
+.attempt-svg .g-mark.bad {
+  stroke: var(--bad);
+}
+
+.g-reference-start {
   fill: var(--ref);
 }
 
-.g-drawn-start,
-.g-drawn-centre {
+.g-drawn-start {
   fill: var(--drawn);
 }
 

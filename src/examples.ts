@@ -1,16 +1,18 @@
-import type { MistakeReason, Point } from "./stroke/grade";
+import type { Point } from "./stroke/geometry";
+import type { MistakeReason, StrokeInput } from "./stroke/grader";
 
 export const EXAMPLES_ENDPOINT = "/__examples";
 
-export const ATTEMPT_REVIEWS = ["agree", "disagree"] as const;
+export const ATTEMPT_LABELS = ["accept", "reject"] as const;
 
-export type AttemptReview = (typeof ATTEMPT_REVIEWS)[number];
+export type AttemptLabel = (typeof ATTEMPT_LABELS)[number];
 
 export type StrokeAttempt = {
   expectedStroke: number;
   verdict: "ok" | MistakeReason;
+  grader?: string;
   points: Point[];
-  review?: AttemptReview;
+  label?: AttemptLabel;
 };
 
 export type SavedExample = { file: string; example: DrawingExample };
@@ -21,11 +23,11 @@ export async function listExamples(): Promise<SavedExample[]> {
   return response.json();
 }
 
-export async function reviewAttempt(file: string, attempt: number, review: AttemptReview | null): Promise<DrawingExample> {
+export async function labelAttempt(file: string, attempt: number, label: AttemptLabel | null): Promise<DrawingExample> {
   const response = await fetch(`${EXAMPLES_ENDPOINT}/${encodeURIComponent(file)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ attempt, review }),
+    body: JSON.stringify({ attempt, label }),
   });
   if (!response.ok) throw new Error(await response.text());
   return response.json();
@@ -58,4 +60,16 @@ export async function saveExample(example: Omit<DrawingExample, "savedAt">): Pro
   if (!response.ok) throw new Error(await response.text());
   const { file } = (await response.json()) as { file: string };
   return file;
+}
+
+// Each saved attempt as a grader would have seen it: the strokes accepted before it in the same session.
+export function replayAttempts(example: DrawingExample): { attempt: StrokeAttempt; input: StrokeInput }[] {
+  const accepted: Point[][] = [];
+  return example.attempts.map((attempt) => {
+    if (accepted.length !== attempt.expectedStroke)
+      throw new Error(`Attempt at stroke ${attempt.expectedStroke + 1} follows ${accepted.length} accepted strokes; the example is out of order`);
+    const input = { drawn: attempt.points, accepted: [...accepted], references: example.references };
+    if (attempt.verdict === "ok") accepted.push(attempt.points);
+    return { attempt, input };
+  });
 }

@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { ATTEMPT_REVIEWS, EXAMPLES_ENDPOINT, type DrawingExample } from "../src/examples";
+import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, type DrawingExample } from "../src/examples";
 
 const EXAMPLES_DIR = "examples";
 const MAX_BODY_BYTES = 1_000_000;
@@ -72,14 +72,14 @@ export function examplesPlugin(): Plugin {
 
         async PUT(req, res) {
           const file = exampleFileName(req.url ?? "");
-          const { attempt, review } = JSON.parse(await readBody(req)) as { attempt?: unknown; review?: unknown };
-          if (review !== null && !ATTEMPT_REVIEWS.includes(review as never))
-            throw new RequestError(`review must be one of ${ATTEMPT_REVIEWS.join(", ")} or null`);
+          const { attempt, label } = JSON.parse(await readBody(req)) as { attempt?: unknown; label?: unknown };
+          if (label !== null && !ATTEMPT_LABELS.includes(label as never))
+            throw new RequestError(`label must be one of ${ATTEMPT_LABELS.join(", ")} or null`);
           const example = validateExample(JSON.parse(await readFile(join(dir, file), "utf8")));
           const target = typeof attempt === "number" ? example.attempts[attempt] : undefined;
           if (!target) throw new RequestError(`attempt must be an index from 0 to ${example.attempts.length - 1}`);
-          if (review === null) delete target.review;
-          else target.review = review as NonNullable<typeof target.review>;
+          if (label === null) delete target.label;
+          else target.label = label as NonNullable<typeof target.label>;
           await write(file, example);
           sendJson(res, example);
         },

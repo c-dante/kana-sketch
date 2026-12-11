@@ -1,11 +1,29 @@
 import { useEffect, useState } from "preact/hooks";
 import { kanaFor } from "../data/kana";
-import { listExamples, reviewAttempt, type SavedExample } from "../examples";
+import { labelAttempt, listExamples, replayAttempts, type SavedExample } from "../examples";
+import { GRADERS } from "../stroke/graders";
 import { AttemptCard } from "./AttemptCard";
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; examples: SavedExample[] };
 
-const reviewedCount = ({ example }: SavedExample) => example.attempts.filter((a) => a.review).length;
+const labelledCount = ({ example }: SavedExample) => example.attempts.filter((a) => a.label).length;
+
+// How many labelled attempts across every example each grader gets right.
+function GraderScores({ examples }: { examples: SavedExample[] }) {
+  const labelled = examples.flatMap(({ example }) => replayAttempts(example).filter(({ attempt }) => attempt.label));
+  return (
+    <ul class="grader-score hint">
+      {GRADERS.map((grader) => {
+        const agreed = labelled.filter(({ attempt, input }) => (grader.judge(input).ok ? "accept" : "reject") === attempt.label);
+        return (
+          <li title={grader.about}>
+            {grader.name}: {agreed.length}/{labelled.length} labels
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 // Dev page for judging whether each saved stroke verdict was the right call.
 export function GraderReview() {
@@ -27,9 +45,9 @@ export function GraderReview() {
 
   const current = load.examples.find((e) => e.file === selected);
 
-  const setReview = async (attemptIndex: number, review: Parameters<typeof reviewAttempt>[2]) => {
+  const setLabel = async (attemptIndex: number, label: Parameters<typeof labelAttempt>[2]) => {
     if (!current) return;
-    const updated = await reviewAttempt(current.file, attemptIndex, review);
+    const updated = await labelAttempt(current.file, attemptIndex, label);
     setLoad({
       status: "ready",
       examples: load.examples.map((e) => (e.file === current.file ? { ...e, example: updated } : e)),
@@ -40,6 +58,7 @@ export function GraderReview() {
     <div class="grader">
       <aside class="grader-list">
         <h1 class="title">Grader review</h1>
+        <GraderScores examples={load.examples} />
         {load.examples.length === 0 && <p class="hint">No examples yet. Use "Save drawing" in the app.</p>}
         {load.examples.map((saved) => (
           <button
@@ -50,7 +69,7 @@ export function GraderReview() {
             <span class="example-meta">
               {saved.example.mode} · {new Date(saved.example.savedAt).toLocaleString()}
               <br />
-              {reviewedCount(saved)}/{saved.example.attempts.length} reviewed
+              {labelledCount(saved)}/{saved.example.attempts.length} labelled
               {saved.example.note && <em> · “{saved.example.note}”</em>}
             </span>
           </button>
@@ -64,17 +83,18 @@ export function GraderReview() {
             {current.example.note && <span class="hint"> — “{current.example.note}”</span>}
           </h2>
           <p class="hint legend">
-            <span class="swatch ref" /> reference <span class="swatch drawn" /> your stroke · dots mark starts, small
-            dots mark centres. Hover a check for what it measures.
+            <span class="swatch ref" /> reference <span class="swatch drawn" /> your stroke · grey strokes were already
+            accepted · dots mark starts · dashed circles are the grader's marks. Hover a grader or check for what it
+            measures.
           </p>
           <div class="attempts">
-            {current.example.attempts.map((attempt, i) => (
+            {replayAttempts(current.example).map(({ attempt, input }, i) => (
               <AttemptCard
                 key={`${current.file}-${i}`}
                 kana={kanaFor(current.example.char)}
                 attempt={attempt}
-                references={current.example.references}
-                onReview={(review) => setReview(i, review)}
+                input={input}
+                onLabel={(label) => setLabel(i, label)}
               />
             ))}
           </div>

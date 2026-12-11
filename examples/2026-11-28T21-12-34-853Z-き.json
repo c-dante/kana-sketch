@@ -256,7 +256,7 @@
      "y": 59.8
     }
    ],
-   "review": "disagree"
+   "label": "accept"
   },
   {
    "expectedStroke": 2,
@@ -563,7 +563,7 @@
      "y": 76.5
     }
    ],
-   "review": "disagree"
+   "label": "reject"
   },
   {
    "expectedStroke": 3,
