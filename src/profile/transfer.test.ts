@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { LESSON_ORDER } from "../data/kana";
+import { ALL_CHARS, lessonOrder } from "../data/kana";
 import type { Profile } from "./profile";
 import { decodeProfile, encodeProfile, importCodeFrom } from "./transfer";
 
 const MINUTE = 60_000;
+// Byte-mode capacity of the largest QR code at the low error-correction level the app uses, less the import URL.
+const QR_CODE_ROOM = 2953 - 100;
 
-const fullProfile = (): Profile => {
+async function deflateToCode(value: unknown): Promise<string> {
+  const stream = new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+const fullProfile = (chars = ALL_CHARS): Profile => {
   const profile: Profile = { deck: {}, stats: {} };
-  LESSON_ORDER.forEach((char, i) => {
+  chars.forEach((char, i) => {
     profile.deck[char] = { box: (i % 5) + 1, due: (29_000_000 + i * 1371) * MINUTE };
     profile.stats[char] = {
       drawn: 40 + i,
@@ -38,8 +46,38 @@ describe("profile transfer code", () => {
     expect(decoded.lastFullReview).toBeUndefined();
   });
 
-  it("keeps a fully learned profile small enough for a phone-scannable QR code", async () => {
-    expect((await encodeProfile(fullProfile())).length).toBeLessThan(1200);
+  it("keeps a profile with every kana learned small enough for one QR code", async () => {
+    expect((await encodeProfile(fullProfile())).length).toBeLessThan(QR_CODE_ROOM);
+  });
+
+  it("only stores the kana that have been started", async () => {
+    const hiraganaOnly = await encodeProfile(fullProfile(lessonOrder("hiragana")));
+    expect(hiraganaOnly.length).toBeLessThan(1200);
+  });
+
+  it("still imports version 1 codes, which had one slot per hiragana in lesson order", async () => {
+    const hiragana = lessonOrder("hiragana");
+    const kana = hiragana.map((_, i) => (i === 1 ? [3, 10, 4, 3, 0, 1, 0, 2, 5, 4, 7] : i === 2 ? [2, 0] : []));
+    const decoded = await decodeProfile(await deflateToCode({ v: 1, base: 29_000_000, kana, full: 5 }));
+    expect(decoded).toEqual({
+      deck: { [hiragana[1]!]: { box: 3, due: 29_000_010 * MINUTE }, [hiragana[2]!]: { box: 2, due: 29_000_000 * MINUTE } },
+      stats: {
+        [hiragana[1]!]: {
+          drawn: 4,
+          clean: 3,
+          mistakes: { order: 0, direction: 1, position: 0, shape: 2 },
+          reviews: 5,
+          remembered: 4,
+          lastPracticed: 29_000_007 * MINUTE,
+        },
+      },
+      lastFullReview: 29_000_005 * MINUTE,
+    });
+  });
+
+  it("asks for an app update when a code has kana this app doesn't know", async () => {
+    const code = await deflateToCode({ v: 2, base: 0, kana: { 猫: [1, 0] } });
+    await expect(decodeProfile(code)).rejects.toThrow(/"猫".*update the app/);
   });
 
   it("round-trips stats for a character that was never practised", async () => {
