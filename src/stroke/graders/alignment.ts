@@ -1,5 +1,5 @@
 import { align, centered, centroid, distance, pathLength, resample, span, type Point } from "../geometry";
-import { expectedStroke, type Check, type Grader, type Judgement, type Mark, type StrokeInput } from "../grader";
+import { expectedStroke, type Check, type Grader, type Judgement, type StrokeInput } from "../grader";
 
 export const TOLERANCE = {
   shapeGap: 9,
@@ -70,12 +70,6 @@ function shapeFits(drawn: Point[], reference: Point[]): boolean {
   return Object.values(shape).every(Boolean);
 }
 
-const around = (points: Point[]): Mark => {
-  const at = centroid(points);
-  const radius = Math.max(...points.map((p) => distance(p, at)));
-  return { at, radius: Math.min(Math.max(radius, 8), 40) };
-};
-
 // The drawn point that strays furthest from its matching reference point once both strokes are centred.
 function worstSpot(drawn: Point[], reference: Point[]): Point {
   const own = centered(drawn);
@@ -94,25 +88,31 @@ function judge(input: StrokeInput): Judgement {
     return {
       ok: false,
       reason: "direction",
-      notes: [{ message: "Right shape, wrong direction. Start from the circle.", mark: { at: target[0]!, radius: 6 } }],
+      notes: [{ message: "Right shape, wrong direction. Start from the circle.", mark: { kind: "spot", at: target[0]! } }],
     };
   const later = input.references.slice(input.accepted.length + 1);
   if (later.some((stroke) => fits(sampled, resample(stroke))))
     return {
       ok: false,
       reason: "order",
-      notes: [{ message: "That's a later stroke. The next one goes in the circle.", mark: around(target) }],
+      notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: { kind: "spot", at: target[0]! } }],
     };
   if (shapeFits(sampled, target))
     return {
       ok: false,
       reason: "position",
-      notes: [{ message: "Right shape, but it belongs in the circle.", mark: around(target) }],
+      notes: [
+        {
+          message: "Right shape, but it belongs where the arrow points.",
+          mark: { kind: "arrow", from: centroid(sampled), to: centroid(target) },
+          fix: { kind: "shift", by: { x: centroid(target).x - centroid(sampled).x, y: centroid(target).y - centroid(sampled).y } },
+        },
+      ],
     };
   return {
     ok: false,
     reason: "shape",
-    notes: [{ message: "The shape is off around the circle. Try again.", mark: { at: worstSpot(sampled, target), radius: 8 } }],
+    notes: [{ message: "The shape is off around the circle. Try again.", mark: { kind: "spot", at: worstSpot(sampled, target) } }],
   };
 }
 

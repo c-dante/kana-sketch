@@ -1,8 +1,8 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, type DrawingExample } from "../src/examples";
+import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, replayAttempts, type DrawingExample, type SavedExample } from "../src/examples";
 
 const EXAMPLES_DIR = "examples";
 const MAX_BODY_BYTES = 1_000_000;
@@ -21,13 +21,19 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-function validateExample(value: unknown): DrawingExample {
+function validateExample(value: unknown): Omit<DrawingExample, "id"> {
   const example = value as Partial<DrawingExample> | null;
   if (typeof example?.char !== "string" || [...example.char].length !== 1)
     throw new RequestError("Example needs a single-character `char`");
   if (!Array.isArray(example.attempts) || example.attempts.length === 0)
     throw new RequestError("Example needs at least one stroke in `attempts`; draw something first");
   if (!Array.isArray(example.references)) throw new RequestError("Example needs the sampled `references`");
+  return example as Omit<DrawingExample, "id">;
+}
+
+function validateSaved(file: string, value: unknown): DrawingExample {
+  const example = validateExample(value) as Partial<DrawingExample>;
+  if (typeof example.id !== "number") throw new Error(`${EXAMPLES_DIR}/${file} has no numeric "id"; give it one above every other id`);
   return example as DrawingExample;
 }
 
@@ -36,6 +42,28 @@ function exampleFileName(urlPath: string): string {
   if (!file.endsWith(".json") || file.includes("/") || file.includes("\\") || file.startsWith("."))
     throw new RequestError(`"${file}" is not an example file name; use a name from GET ${EXAMPLES_ENDPOINT}`);
   return file;
+}
+
+// Apply a label, note or addressed change from a PUT body, rejecting anything else with the shapes it accepts.
+function applyChange(example: DrawingExample, body: Record<string, unknown>) {
+  if ("addressed" in body) {
+    if (typeof body.addressed !== "boolean") throw new RequestError("addressed must be true or false");
+    if (body.addressed) example.addressed = true;
+    else delete example.addressed;
+    return;
+  }
+  if ("note" in body) {
+    if (typeof body.note !== "string") throw new RequestError("note must be a string; send an empty string to clear it");
+    example.note = body.note.trim();
+    return;
+  }
+  const { attempt, label } = body;
+  if (label !== null && !ATTEMPT_LABELS.includes(label as never))
+    throw new RequestError(`Send { note }, { addressed } or { attempt, label } with label one of ${ATTEMPT_LABELS.join(", ")} or null`);
+  const target = typeof attempt === "number" ? example.attempts[attempt] : undefined;
+  if (!target) throw new RequestError(`attempt must be an index from 0 to ${example.attempts.length - 1}`);
+  if (label === null) delete target.label;
+  else target.label = label as NonNullable<typeof target.label>;
 }
 
 const sendJson = (res: ServerResponse, value: unknown) => {
@@ -53,35 +81,55 @@ export function examplesPlugin(): Plugin {
       const write = (file: string, example: DrawingExample) =>
         writeFile(join(dir, file), JSON.stringify(example, null, 1) + "\n");
 
+      const readAll = async (): Promise<SavedExample[]> => {
+        const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith(".json"));
+        return Promise.all(
+          files.map(async (file) => ({ file, example: validateSaved(file, JSON.parse(await readFile(join(dir, file), "utf8"))) })),
+        );
+      };
+      const readOne = async (req: IncomingMessage) => {
+        const file = exampleFileName(req.url ?? "");
+        const text = await readFile(join(dir, file), "utf8").catch(() => {
+          throw new RequestError(`No example named "${file}"; use a name from GET ${EXAMPLES_ENDPOINT}`);
+        });
+        return { file, example: validateSaved(file, JSON.parse(text)) };
+      };
+
       const routes: Record<string, (req: IncomingMessage, res: ServerResponse) => Promise<void>> = {
         async POST(req, res) {
-          const example = validateExample(JSON.parse(await readBody(req)));
-          const file = `${new Date().toISOString().replace(/[:.]/g, "-")}-${example.char}.json`;
+          const drawing = validateExample(JSON.parse(await readBody(req)));
+          try {
+            replayAttempts({ id: 0, ...drawing });
+          } catch (error) {
+            throw new RequestError(
+              `${error instanceof Error ? error.message : error}. The page probably reloaded mid-character; clear the pad and draw it again`,
+            );
+          }
+          const id = Math.max(0, ...(await readAll()).map((saved) => saved.example.id)) + 1;
+          const file = `${new Date().toISOString().replace(/[:.]/g, "-")}-${drawing.char}.json`;
           await mkdir(dir, { recursive: true });
-          await write(file, example);
+          await write(file, { id, ...drawing });
           sendJson(res, { file: `${EXAMPLES_DIR}/${file}` });
         },
 
         async GET(_req, res) {
-          const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith(".json")).sort().reverse();
-          const examples = await Promise.all(
-            files.map(async (file) => ({ file, example: JSON.parse(await readFile(join(dir, file), "utf8")) })),
-          );
-          sendJson(res, examples);
+          sendJson(res, (await readAll()).sort((a, b) => b.example.id - a.example.id));
         },
 
         async PUT(req, res) {
-          const file = exampleFileName(req.url ?? "");
-          const { attempt, label } = JSON.parse(await readBody(req)) as { attempt?: unknown; label?: unknown };
-          if (label !== null && !ATTEMPT_LABELS.includes(label as never))
-            throw new RequestError(`label must be one of ${ATTEMPT_LABELS.join(", ")} or null`);
-          const example = validateExample(JSON.parse(await readFile(join(dir, file), "utf8")));
-          const target = typeof attempt === "number" ? example.attempts[attempt] : undefined;
-          if (!target) throw new RequestError(`attempt must be an index from 0 to ${example.attempts.length - 1}`);
-          if (label === null) delete target.label;
-          else target.label = label as NonNullable<typeof target.label>;
+          const { file, example } = await readOne(req);
+          const body = JSON.parse(await readBody(req)) as unknown;
+          if (typeof body !== "object" || body === null)
+            throw new RequestError("Send a JSON object: { note }, { addressed } or { attempt, label }");
+          applyChange(example, body as Record<string, unknown>);
           await write(file, example);
           sendJson(res, example);
+        },
+
+        async DELETE(req, res) {
+          const { file } = await readOne(req);
+          await unlink(join(dir, file));
+          sendJson(res, { deleted: file });
         },
       };
 

@@ -17,11 +17,12 @@ type Props = {
   onStats: () => void;
   onTransfer: () => void;
   onTips: () => void;
+  onSettings: () => void;
   onChangelog: () => void;
 };
 
 // Dashboard: learn, review, practise, see progress, or pick any character.
-export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onChangelog }: Props) {
+export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onSettings, onChangelog }: Props) {
   const hasLearned = Object.keys(deck).length > 0;
   return (
     <section class="screen">
@@ -76,6 +77,14 @@ export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSugges
         <button class="link" onClick={onTransfer}>
           Transfer progress
         </button>
+        <button class="link" onClick={onSettings}>
+          Settings
+        </button>
+        {import.meta.env.DEV && (
+          <a class="link" href="grader.html">
+            Examples
+          </a>
+        )}
       </nav>
 
       <footer class="credits">

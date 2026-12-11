@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Point } from "../geometry";
+import { distance, type Point } from "../geometry";
 import { structureGrader } from "./structure";
 
 const line = (from: Point, to: Point, steps = 20): Point[] =>
@@ -28,6 +29,8 @@ const horizontal = line({ x: 20, y: 30 }, { x: 90, y: 30 });
 const vertical = line({ x: 55, y: 15 }, { x: 55, y: 95 });
 const cross = [horizontal, vertical];
 
+const example = (file: string) => JSON.parse(readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8"));
+
 const judge = (drawn: Point[], accepted: Point[][], references: Point[][]) =>
   structureGrader.judge({ drawn, accepted, references });
 
@@ -48,14 +51,15 @@ describe("structure grader", () => {
     const short = line({ x: 55, y: 35 }, { x: 55, y: 95 });
     const verdict = judge(short, [horizontal], cross);
     expect(verdict.notes.map((n) => n.message)).toContain("This should cross stroke 1.");
-    expect(verdict.notes.find((n) => n.message.includes("cross"))?.mark?.at.y).toBeCloseTo(30, 0);
+    const mark = verdict.notes.find((n) => n.message.includes("cross"))?.mark;
+    expect(mark?.kind === "spot" && distance(mark.at, { x: 55, y: 30 })).toBeLessThan(7);
   });
 
   it("accepts a bar at a different slant but says so", () => {
     const tilted = line({ x: 20, y: 15 }, { x: 85, y: 53 });
     const verdict = judge(tilted, [], [horizontal]);
     expect(verdict.ok).toBe(true);
-    expect(verdict.notes.map((n) => n.message)).toContain("Match the guide's slant.");
+    expect(verdict.notes.map((n) => n.message)).toContain("Tilt this a little anticlockwise to match the guide.");
   });
 
   it("flags a stroke drawn backwards", () => {
@@ -64,5 +68,20 @@ describe("structure grader", () => {
 
   it("flags drawing a later stroke first", () => {
     expect(judge(vertical, [], cross)).toMatchObject({ ok: false, reason: "order" });
+  });
+
+  it("passes the saved の but notes its open top and its angular right side", () => {
+    const saved = example("2026-12-11T02-20-21-370Z-の.json");
+    const verdict = judge(saved.attempts[0].points, [], saved.references);
+    expect(verdict.ok).toBe(true);
+    expect(verdict.notes.map((n) => n.message)).toEqual([
+      "Round this off; the guide curves smoothly here.",
+      "Close this up; the stroke should meet itself here.",
+    ]);
+  });
+
+  it("doesn't call going back over a sharp point a loop, as in the saved ん", () => {
+    const saved = example("2026-12-11T03-55-44-880Z-ん.json");
+    expect(judge(saved.attempts[0].points, [], saved.references)).toEqual({ ok: true, notes: [] });
   });
 });

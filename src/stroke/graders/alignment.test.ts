@@ -73,8 +73,9 @@ describe("alignment grader", () => {
     const bumped = horizontal.map((p) => (p.x > 60 && p.x < 70 ? { x: p.x, y: p.y - 40 } : p));
     const judgement = alignmentGrader.judge({ drawn: bumped, accepted: [], references });
     expect(judgement.ok).toBe(false);
-    expect(judgement.notes[0]?.mark?.at.x).toBeGreaterThan(58);
-    expect(judgement.notes[0]?.mark?.at.x).toBeLessThan(72);
+    const mark = judgement.notes[0]?.mark;
+    expect(mark?.kind === "spot" && mark.at.x).toBeGreaterThan(58);
+    expect(mark?.kind === "spot" && mark.at.x).toBeLessThan(72);
   });
 
   it("refuses to grade once every stroke is accepted", () => {

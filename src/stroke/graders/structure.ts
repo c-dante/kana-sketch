@@ -5,15 +5,18 @@ import {
   centroid,
   crossings,
   distance,
+  nearestOnPolyline,
   fitFrame,
   headingGap,
+  localTurns,
   pathLength,
   resample,
   rotate,
-  totalTurning,
+  selfLoops,
   type Frame,
   type Point,
 } from "../geometry";
+import { applyFix } from "../marks";
 import { expectedStroke, type Check, type Grader, type Judgement, type Mark, type Note, type StrokeInput } from "../grader";
 
 export const LIMITS = {
@@ -23,17 +26,34 @@ export const LIMITS = {
   placement: { note: 0.12, reject: 0.3 },
   length: { min: 0.6, max: 1.6 },
   slantDegrees: 25,
-  curlDegrees: 90,
-  loopDegrees: 180,
+  minDetailLength: 40,
+  reach: 0.85,
   minCurveLength: 25,
-  curlTrim: 0.1,
   minShapeLength: 12,
   reversedRatio: 0.6,
+  corner: { minDegrees: 75, marginDegrees: 45, smoothDegrees: 45, span: 2, slack: 4, endTrim: 6, tailOverlap: 0.1 },
+  join: { guide: 0.04, drawn: 0.05, foldBack: 0.5 },
+  loopSize: 0.08,
 };
+
+const DETAIL_COUNT = 64;
 
 const UNITS = 109;
 const MIDDLE = UNITS / 2;
 const SHAPE_VIEW_SCALE = 25;
+
+// `whose` end touches: this stroke's, or the earlier stroke's. `from` → `to` is how this stroke would move to close the gap.
+type Touch = {
+  stroke: number;
+  whose: "this" | "earlier";
+  end: "start" | "end";
+  from: Point;
+  to: Point;
+  reference: number;
+  drawn: number;
+};
+
+type Corner = { at: Point; along: number; drawn: number; reference: number };
 
 type Measurement = {
   frame: Frame;
@@ -46,7 +66,11 @@ type Measurement = {
   placement: number;
   lengthRatio: number | null;
   slant: number | null;
-  turning: { drawn: number; reference: number } | null;
+  loops: { drawn: Point[]; reference: Point[] } | null;
+  reach: { reference: number; drawn: number } | null;
+  corners: { angular: Corner | null; rounded: Corner | null } | null;
+  join: { at: Point; gap: [Point, Point]; reference: number; drawn: number } | null;
+  touches: Touch[];
   crossings: { stroke: number; drawn: Point[]; reference: Point[] }[];
 };
 
@@ -64,17 +88,115 @@ function shapeGap(drawn: Point[], reference: Point[]): number {
   return pairs.reduce((sum, [i, j]) => sum + distance(own[i]!, ref[j]!), 0) / pairs.length;
 }
 
-// Turning without the first and last bits of the stroke, where small flicks and hooks would swamp it.
-function curl(points: Point[]): number {
-  const trim = Math.round(points.length * LIMITS.curlTrim);
-  return totalTurning(points.slice(trim, points.length - trim));
+// How far along each stroke the other's end is reached once matched up: 1 means both finish together.
+function reach(drawn: Point[], expected: Point[]): { reference: number; drawn: number } {
+  const pairs = align(drawn, expected);
+  const lastDrawn = Math.min(...pairs.filter(([i]) => i === drawn.length - 1).map(([, j]) => j));
+  const lastReference = Math.min(...pairs.filter(([, j]) => j === expected.length - 1).map(([i]) => i));
+  return { reference: lastDrawn / (expected.length - 1), drawn: lastReference / (drawn.length - 1) };
 }
 
-// The learner's frame: fitted to the strokes already accepted, or, before any, to this stroke as if it were `target`.
+const partners = (pairs: [number, number][], side: 0 | 1, index: number) =>
+  pairs.filter((pair) => pair[side] === index).map((pair) => pair[1 - side]!);
+
+const nearby = (indices: number[], count: number, spread: number) =>
+  [...new Set(indices.flatMap((k) => Array.from({ length: spread * 2 + 1 }, (_, d) => k - spread + d)))].filter(
+    (k) => k >= 0 && k < count,
+  );
+
+// The worst corner mismatch: a drawn corner where the guide curves smoothly, or a guide corner the drawing rounds off.
+function corners(drawnPoints: Point[], expectedPoints: Point[]): { angular: Corner | null; rounded: Corner | null } {
+  const drawn = resample(drawnPoints, DETAIL_COUNT);
+  const expected = resample(expectedPoints, DETAIL_COUNT);
+  const { minDegrees, marginDegrees, smoothDegrees, span, slack, endTrim } = LIMITS.corner;
+  const own = localTurns(drawn, span);
+  const ref = localTurns(expected, span);
+  const pairs = align(sizeless(drawn), sizeless(expected));
+  const sharpest = (turns: number[], others: number[], side: 0 | 1, points: Point[]) => {
+    let best: Corner | null = null;
+    for (let k = endTrim; k < turns.length - endTrim; k++) {
+      const other = Math.max(...nearby(partners(pairs, side, k), others.length, slack).map((o) => others[o]!));
+      const [drawnTurn, referenceTurn] = side === 0 ? [turns[k]!, other] : [other, turns[k]!];
+      const excess = turns[k]! - other;
+      if (turns[k]! >= minDegrees && excess >= marginDegrees && other <= smoothDegrees && (!best || excess > Math.abs(best.drawn - best.reference)))
+        best = { at: points[k]!, along: k / (turns.length - 1), drawn: drawnTurn, reference: referenceTurn };
+    }
+    return best;
+  };
+  const angular = sharpest(own, ref, 0, drawn);
+  const rounded = sharpest(ref, own, 1, expected);
+  const excess = (corner: Corner | null) => (corner ? Math.abs(corner.drawn - corner.reference) : 0);
+  return excess(angular) >= excess(rounded) ? { angular, rounded: null } : { angular: null, rounded };
+}
+
+// Where the guide folds back to nearly touch itself, and how close the drawing comes at the same spot, both as shares of `size`.
+function join(drawnPoints: Point[], expectedPoints: Point[], size: number): Measurement["join"] {
+  const drawn = resample(drawnPoints, DETAIL_COUNT);
+  const expected = resample(expectedPoints, DETAIL_COUNT);
+  const step = pathLength(expected) / (expected.length - 1);
+  const separation = Math.ceil((LIMITS.join.foldBack * size) / step);
+  let closest: { i: number; j: number; gap: number } | null = null;
+  for (let i = 0; i < expected.length; i++)
+    for (let j = i + separation; j < expected.length; j++) {
+      const gap = distance(expected[i]!, expected[j]!);
+      if (!closest || gap < closest.gap) closest = { i, j, gap };
+    }
+  if (!closest || closest.gap > LIMITS.join.guide * size) return null;
+  const pairs = align(drawn, expected);
+  const [first, second] = [closest.i, closest.j].map((k) => nearby(partners(pairs, 1, k), drawn.length, 2));
+  const gap = first!
+    .flatMap((a) => second!.map((b): [Point, Point] => [drawn[a]!, drawn[b]!]))
+    .reduce((best, pair) => (distance(...pair) < distance(...best) ? pair : best));
+  const [a, b] = [expected[closest.i]!, expected[closest.j]!];
+  return { at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, gap, reference: closest.gap / size, drawn: distance(...gap) / size };
+}
+
+// Loops big enough to see: crossing back over a sharp point leaves a sliver that shouldn't count.
+const loopsIn = (points: Point[], size: number) =>
+  selfLoops(points)
+    .filter(({ area }) => area >= (LIMITS.loopSize * size) ** 2)
+    .map(({ at }) => at);
+
+const endOf = (points: Point[], end: "start" | "end") => (end === "start" ? points[0]! : points.at(-1)!);
+
+// Where this stroke and an earlier one meet end-on in the guide (either one's end on the other), with the gap in the
+// guide and the drawing at each.
+function touches(drawn: Point[], expected: Point[], accepted: Point[][], placed: Point[][], size: number): Touch[] {
+  return placed.flatMap((reference, stroke) =>
+    (["start", "end"] as const).flatMap((end) => {
+      const found: Touch[] = [];
+      const own = endOf(expected, end);
+      const ownGuideGap = distance(own, nearestOnPolyline(own, reference)) / size;
+      if (ownGuideGap <= LIMITS.join.guide) {
+        const from = endOf(drawn, end);
+        const to = nearestOnPolyline(from, accepted[stroke]!);
+        found.push({ stroke, whose: "this", end, from, to, reference: ownGuideGap, drawn: distance(from, to) / size });
+      }
+      const theirs = endOf(reference, end);
+      const theirGuideGap = distance(theirs, nearestOnPolyline(theirs, expected)) / size;
+      if (theirGuideGap <= LIMITS.join.guide) {
+        const to = endOf(accepted[stroke]!, end);
+        const from = nearestOnPolyline(to, drawn);
+        found.push({ stroke, whose: "earlier", end, from, to, reference: theirGuideGap, drawn: distance(from, to) / size });
+      }
+      return found;
+    }),
+  );
+}
+
+const touchMessage = ({ stroke, whose, end }: Touch) => {
+  if (whose === "earlier") return `The ${end} of stroke ${stroke + 1} should touch this.`;
+  return end === "start" ? `Start this touching stroke ${stroke + 1}.` : `Carry this on until it touches stroke ${stroke + 1}.`;
+};
+
+// The learner's frame: fitted to the accepted strokes and this one as if it were `target`, longer strokes counting more.
 function frameFor(drawn: Point[], input: StrokeInput, references: Point[][], target: number): Frame {
-  const pairs = input.accepted.length
-    ? input.accepted.map((points, i) => ({ drawn: resample(points), reference: references[i]! }))
-    : [{ drawn, reference: references[target]! }];
+  const pair = (points: Point[], reference: Point[]) => ({
+    drawn: points,
+    reference,
+    weight: Math.max(pathLength(reference), LIMITS.minShapeLength),
+  });
+  const pairs = [...input.accepted.map((points, i) => pair(resample(points), references[i]!)), pair(drawn, references[target]!)];
   return fitFrame(pairs, LIMITS.scale);
 }
 
@@ -100,9 +222,20 @@ function measure(input: StrokeInput): Measurement {
     shapeGap: isDot ? null : shapeGap(heading ? rotate(drawn, -heading.tilt) : drawn, expected),
     heading,
     placement: distance(centroid(drawn), centroid(expected)) / size,
-    lengthRatio: index === 0 || isDot ? null : pathLength(drawn) / pathLength(expected),
-    slant: heading && Math.abs(heading.tilt),
-    turning: curvy ? { drawn: curl(drawn), reference: curl(expected) } : null,
+    lengthRatio:
+      index === 0 || pathLength(references[index]!) < LIMITS.minDetailLength ? null : pathLength(drawn) / pathLength(expected),
+    slant: heading && pathLength(references[index]!) >= LIMITS.minDetailLength ? heading.tilt : null,
+    loops: isDot ? null : { drawn: loopsIn(drawn, size), reference: loopsIn(expected, size) },
+    reach: isDot ? null : reach(drawn, expected),
+    corners: pathLength(references[index]!) >= LIMITS.minDetailLength ? corners(input.drawn, expected) : null,
+    join: isDot ? null : join(input.drawn, expected, size),
+    touches: touches(
+      drawn,
+      expected,
+      input.accepted.map((points) => resample(points)),
+      input.accepted.map((_, stroke) => applyFrame(frame, references[stroke]!)),
+      size,
+    ),
     crossings: input.accepted.map((points, stroke) => ({
       stroke,
       drawn: crossings(drawn, resample(points)),
@@ -113,11 +246,18 @@ function measure(input: StrokeInput): Measurement {
 
 const isReversed = (m: Measurement) => m.reversedEnds < m.forwardEnds * LIMITS.reversedRatio;
 
-// Curl only matters when one of the strokes loops; elsewhere, how corners get rounded swamps it.
-const curlMismatch = ({ turning }: Measurement) =>
-  turning !== null &&
-  Math.max(Math.abs(turning.drawn), Math.abs(turning.reference)) >= LIMITS.loopDegrees &&
-  Math.abs(turning.drawn - turning.reference) > LIMITS.curlDegrees;
+const loopMismatch = ({ loops }: Measurement) => loops !== null && loops.drawn.length > 0 !== loops.reference.length > 0;
+
+const slanted = ({ slant }: Measurement) => slant !== null && Math.abs(slant) > LIMITS.slantDegrees;
+
+const stopsShort = ({ reach }: Measurement) => reach !== null && reach.reference < LIMITS.reach;
+
+const runsOn = ({ reach }: Measurement) => reach !== null && reach.drawn < LIMITS.reach;
+
+const gaps = (m: Measurement) =>
+  m.touches.filter((t) => t.drawn > LIMITS.join.drawn && m.crossings[t.stroke]!.drawn.length === 0);
+
+const opensUp = (m: Measurement) => m.join !== null && m.join.drawn > LIMITS.join.drawn && !loopMismatch(m);
 
 const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= LIMITS.shapeGap;
 
@@ -125,13 +265,9 @@ const headingFits = (m: Measurement) => m.heading === null || m.heading.gap <= L
 
 const shapeFits = (m: Measurement) => outlineFits(m) && headingFits(m);
 
-const around = (points: Point[]): Mark => {
-  const at = centroid(points);
-  const radius = Math.max(...points.map((p) => distance(p, at)));
-  return { at, radius: Math.min(Math.max(radius, 8), 40) };
-};
+const spot = (at: Point): Mark => ({ kind: "spot", at });
 
-const tail = (points: Point[]): Mark => around(points.slice(Math.floor(points.length * 0.6)));
+const arrow = (from: Point, to: Point): Mark => ({ kind: "arrow", from, to });
 
 function worstSpot(drawn: Point[], expected: Point[]): Point {
   const own = sizeless(drawn);
@@ -142,30 +278,62 @@ function worstSpot(drawn: Point[], expected: Point[]): Point {
   return drawn[i]!;
 }
 
-// Feedback that doesn't block the stroke: proportions, slant, curl and crossings.
+// Feedback that doesn't block the stroke: proportions, slant, loops, where it ends, and crossings.
 function feedback(m: Measurement, drawn: Point[]): Note[] {
   const notes: Note[] = [];
   if (m.placement > LIMITS.placement.note)
-    notes.push({ message: "It sits a little off; it belongs in the circle.", mark: around(m.expected) });
-  if (m.lengthRatio !== null && m.lengthRatio < LIMITS.length.min)
-    notes.push({ message: "A bit short next to the rest.", mark: around(drawn) });
-  if (m.lengthRatio !== null && m.lengthRatio > LIMITS.length.max)
-    notes.push({ message: "A bit long next to the rest.", mark: around(drawn) });
-  if (m.slant !== null && m.slant > LIMITS.slantDegrees)
-    notes.push({ message: "Match the guide's slant.", mark: around(drawn) });
-  if (m.turning && curlMismatch(m))
     notes.push({
-      message:
-        Math.abs(m.turning.drawn) < Math.abs(m.turning.reference)
-          ? "This should curl round further."
-          : "This curls more than it should.",
-      mark: tail(drawn),
+      message: "It sits a little off; nudge it the way the arrow points.",
+      mark: arrow(centroid(drawn), centroid(m.expected)),
+      fix: { kind: "shift", by: { x: centroid(m.expected).x - centroid(drawn).x, y: centroid(m.expected).y - centroid(drawn).y } },
+    });
+  if (m.lengthRatio !== null && (m.lengthRatio < LIMITS.length.min || m.lengthRatio > LIMITS.length.max)) {
+    const fix = { kind: "scale" as const, factor: 1 / m.lengthRatio };
+    notes.push({
+      message: m.lengthRatio < LIMITS.length.min ? "A bit short next to the rest." : "A bit long next to the rest.",
+      mark: arrow(drawn.at(-1)!, applyFix(drawn, fix).at(-1)!),
+      fix,
+    });
+  }
+  if (m.slant !== null && slanted(m))
+    notes.push({
+      message: `Tilt this a little ${m.slant > 0 ? "anticlockwise" : "clockwise"} to match the guide.`,
+      mark: { kind: "turn", at: centroid(drawn), degrees: -m.slant },
+      fix: { kind: "rotate", degrees: -m.slant },
+    });
+  if (m.loops && loopMismatch(m))
+    notes.push(
+      m.loops.reference.length > 0
+        ? { message: "This should loop round and cross itself here.", mark: spot(m.loops.reference[0]!) }
+        : { message: "This shouldn't loop here.", mark: spot(m.loops.drawn[0]!) },
+    );
+  if (m.reach && stopsShort(m))
+    notes.push({
+      message: "This stops short; carry it on to the end of the guide.",
+      mark: arrow(drawn.at(-1)!, m.expected.at(-1)!),
+    });
+  if (m.reach && runsOn(m))
+    notes.push({
+      message: "This runs on past where the guide stops.",
+      mark: arrow(drawn.at(-1)!, drawn[Math.floor(m.reach.drawn * (drawn.length - 1))]!),
+    });
+  if (m.corners?.angular && !(m.reach && runsOn(m) && m.corners.angular.along >= m.reach.drawn - LIMITS.corner.tailOverlap))
+    notes.push({ message: "Round this off; the guide curves smoothly here.", mark: spot(m.corners.angular.at) });
+  if (m.corners?.rounded && !(m.reach && stopsShort(m) && m.corners.rounded.along >= m.reach.reference - LIMITS.corner.tailOverlap))
+    notes.push({ message: "Turn a sharper corner here.", mark: spot(m.corners.rounded.at) });
+  if (m.join && opensUp(m))
+    notes.push({ message: "Close this up; the stroke should meet itself here.", mark: arrow(...m.join.gap) });
+  for (const t of gaps(m))
+    notes.push({
+      message: touchMessage(t),
+      mark: arrow(t.from, t.to),
+      fix: { kind: "shift", by: { x: t.to.x - t.from.x, y: t.to.y - t.from.y } },
     });
   for (const c of m.crossings) {
     if (c.reference.length > 0 && c.drawn.length === 0)
-      notes.push({ message: `This should cross stroke ${c.stroke + 1}.`, mark: { at: c.reference[0]!, radius: 7 } });
+      notes.push({ message: `This should cross stroke ${c.stroke + 1}.`, mark: spot(c.reference[0]!) });
     if (c.reference.length === 0 && c.drawn.length > 0)
-      notes.push({ message: `This shouldn't cross stroke ${c.stroke + 1}.`, mark: { at: c.drawn[0]!, radius: 7 } });
+      notes.push({ message: `This shouldn't cross stroke ${c.stroke + 1}.`, mark: spot(c.drawn[0]!) });
   }
   return notes;
 }
@@ -178,7 +346,7 @@ function judge(input: StrokeInput): Judgement {
     return {
       ok: false,
       reason: "direction",
-      notes: [{ message: "Right stroke, wrong direction. Start from the circle.", mark: { at: m.expected[0]!, radius: 6 } }],
+      notes: [{ message: "Right stroke, wrong direction. Start from the circle.", mark: spot(m.expected[0]!) }],
     };
   const fits = shapeFits(m) && m.placement <= LIMITS.placement.reject;
   if (!fits) {
@@ -196,20 +364,26 @@ function judge(input: StrokeInput): Judgement {
       return {
         ok: false,
         reason: "order",
-        notes: [{ message: "That's a later stroke. The next one goes in the circle.", mark: around(m.expected) }],
+        notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: spot(m.expected[0]!) }],
       };
   }
   if (!shapeFits(m))
     return {
       ok: false,
       reason: "shape",
-      notes: [{ message: "The shape is off around the circle.", mark: { at: worstSpot(drawn, m.expected), radius: 8 } }, ...notes],
+      notes: [{ message: "The shape is off around the circle.", mark: spot(worstSpot(drawn, m.expected)) }, ...notes],
     };
   if (m.placement > LIMITS.placement.reject)
     return {
       ok: false,
       reason: "position",
-      notes: [{ message: "Right shape, but it belongs in the circle.", mark: around(m.expected) }],
+      notes: [
+        {
+          message: "Right shape, but it belongs where the arrow points.",
+          mark: arrow(centroid(drawn), centroid(m.expected)),
+          fix: { kind: "shift", by: { x: centroid(m.expected).x - centroid(drawn).x, y: centroid(m.expected).y - centroid(drawn).y } },
+        },
+      ],
     };
   return { ok: true, notes };
 }
@@ -270,25 +444,63 @@ function checks(m: Measurement): Check[] {
       value: fixed(m.lengthRatio),
       limit: `${LIMITS.length.min}–${LIMITS.length.max}×`,
       passed: m.lengthRatio === null || (m.lengthRatio >= LIMITS.length.min && m.lengthRatio <= LIMITS.length.max),
-      about: "Length compared with the guide at your character's size. Feedback only; skipped for the first stroke and dots.",
+      about: `Length compared with the guide at your character's size. Feedback only; skipped for the first stroke and strokes under ${LIMITS.minDetailLength} units.`,
     },
     {
       label: "Slant",
       value: m.slant === null ? "skipped" : `${m.slant.toFixed(0)}°`,
-      limit: `≤ ${LIMITS.slantDegrees}°`,
-      passed: m.slant === null || m.slant <= LIMITS.slantDegrees,
-      about: `How much your stroke is tilted against the guide overall, up to 45°. Feedback only; skipped for strokes under ${LIMITS.minCurveLength} units.`,
+      limit: `± ${LIMITS.slantDegrees}°`,
+      passed: !slanted(m),
+      about: `How much your stroke is tilted against the guide overall (positive is clockwise), up to 45°. Feedback only; skipped for strokes under ${LIMITS.minDetailLength} units.`,
     },
     {
-      label: "Curl",
-      value: m.turning ? `${m.turning.drawn.toFixed(0)}° (guide ${m.turning.reference.toFixed(0)}°)` : "skipped",
-      limit: `± ${LIMITS.curlDegrees}° when either ≥ ${LIMITS.loopDegrees}°`,
-      passed: !curlMismatch(m),
-      about:
-        `Total turning along the stroke, leaving out its first and last ${LIMITS.curlTrim * 100}% where flicks and ` +
-        `hooks are: a full loop is about 360°, and wobbles cancel out. Only compared when either stroke loops, and skipped for strokes under ` +
-        `${LIMITS.minCurveLength} units. Feedback only.`,
+      label: "Loops",
+      value: m.loops ? `${m.loops.drawn.length > 0 ? "yes" : "no"} (guide: ${m.loops.reference.length > 0 ? "yes" : "no"})` : "skipped",
+      limit: "same",
+      passed: !loopMismatch(m),
+      about: `Whether the stroke crosses itself, as the loops in ね, る and ぬ do. Loops smaller than ${LIMITS.loopSize} of your character's size each way don't count. Feedback only; skipped for dots.`,
     },
+    {
+      label: "Reach",
+      value: m.reach ? `${m.reach.reference.toFixed(2)} / ${m.reach.drawn.toFixed(2)}` : "skipped",
+      limit: `both ≥ ${LIMITS.reach}`,
+      passed: !stopsShort(m) && !runsOn(m),
+      about:
+        "Once matched up: how far along the guide your stroke's end gets, then how far along your stroke the guide's " +
+        "end comes. Low first means it stops short; low second means it runs on. Feedback only; skipped for dots.",
+    },
+    {
+      label: "Corners",
+      value: m.corners
+        ? [m.corners.angular && "sharper than the guide", m.corners.rounded && "rounder than the guide"].filter(Boolean).join(", ") ||
+          "match"
+        : "skipped",
+      limit: `≥ ${LIMITS.corner.minDegrees}° and ${LIMITS.corner.marginDegrees}° past the other, which turns ≤ ${LIMITS.corner.smoothDegrees}°`,
+      passed: !m.corners?.angular && !m.corners?.rounded,
+      about:
+        "Compares how sharply each stroke turns at matching points. Flags a corner where the guide curves smoothly, or a " +
+        `smooth curve where the guide turns a corner. Feedback only; skipped for strokes under ${LIMITS.minDetailLength} units.`,
+    },
+    {
+      label: "Join",
+      value: m.join ? `${m.join.drawn.toFixed(2)} (guide ${m.join.reference.toFixed(2)})` : "skipped",
+      limit: `≤ ${LIMITS.join.drawn}`,
+      passed: !opensUp(m),
+      about:
+        "Where the guide folds back round to nearly touch itself (the top of の), how big the gap is in your stroke " +
+        "at the same spot, as a share of your character's size. Feedback only; skipped when the guide never comes close.",
+    },
+    ...m.touches.map((t) => ({
+      label: `Touches ${t.stroke + 1}`,
+      value: `${t.drawn.toFixed(2)} at ${t.whose === "this" ? "this" : "its"} ${t.end} (guide ${t.reference.toFixed(2)})`,
+      limit: `≤ ${LIMITS.join.drawn}, or crosses`,
+      passed: !gaps(m).includes(t),
+      about:
+        (t.whose === "this"
+          ? `In the guide this stroke's ${t.end} touches stroke ${t.stroke + 1}`
+          : `In the guide the ${t.end} of stroke ${t.stroke + 1} touches this stroke`) +
+        "; this is the gap in yours, as a share of your character's size. Feedback only.",
+    })),
     ...crossingRows,
   ];
 }

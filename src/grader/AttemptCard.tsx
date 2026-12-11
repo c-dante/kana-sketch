@@ -3,6 +3,7 @@ import type { AttemptLabel, StrokeAttempt } from "../examples";
 import type { Point } from "../stroke/geometry";
 import type { Figure, Grader, Judgement, StrokeInput } from "../stroke/grader";
 import { GRADERS } from "../stroke/graders";
+import { applyFix, markPath } from "../stroke/marks";
 
 const UNITS = 109;
 
@@ -51,9 +52,8 @@ function GraderSection({ grader, kana, attempt, input }: { grader: Grader; kana:
             ))}
             <path d={polyline(input.drawn)} class="g-drawn" />
             <circle cx={input.drawn[0]!.x} cy={input.drawn[0]!.y} r="2.2" class="g-drawn-start" />
-            {judgement.notes.map(({ mark }) =>
-              mark ? <circle cx={mark.at.x} cy={mark.at.y} r={mark.radius} class={`g-mark ${judgement.ok ? "" : "bad"}`} /> : null,
-            )}
+            {judgement.notes.map(({ fix }) => (fix ? <path d={polyline(applyFix(input.drawn, fix))} class="g-ghost" /> : null))}
+            {judgement.notes.map(({ mark }) => (mark ? <path d={markPath(mark)} class={`g-mark ${judgement.ok ? "" : "bad"}`} /> : null))}
           </svg>
           <figcaption>On the grid</figcaption>
         </figure>
@@ -78,6 +78,7 @@ function GraderSection({ grader, kana, attempt, input }: { grader: Grader; kana:
 }
 
 type Props = {
+  name: string;
   kana: Kana;
   attempt: StrokeAttempt;
   input: StrokeInput;
@@ -85,15 +86,18 @@ type Props = {
 };
 
 // One saved stroke attempt: what each grader makes of it, and your call on whether it should pass.
-export function AttemptCard({ kana, attempt, input, onLabel }: Props) {
+export function AttemptCard({ name, kana, attempt, input, onLabel }: Props) {
   const toggle = (label: AttemptLabel) => onLabel(attempt.label === label ? null : label);
   return (
     <article class={`attempt ${attempt.label ?? ""}`}>
       <header class="attempt-header">
-        <strong>Stroke {attempt.expectedStroke + 1}</strong>
+        <strong>
+          {name} · stroke {attempt.expectedStroke + 1}
+        </strong>
         <span class="verdict-chip">
           saved: {attempt.verdict}
           {attempt.grader && ` (${attempt.grader})`}
+          {attempt.overruled && " · you said it was right"}
         </span>
       </header>
       <div class="actions">

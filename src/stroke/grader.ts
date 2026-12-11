@@ -2,9 +2,16 @@ import type { Point } from "./geometry";
 
 export type MistakeReason = "order" | "direction" | "position" | "shape";
 
-export type Mark = { at: Point; radius: number };
+// Where a note points on the pad: a small ring on a spot, an arrow for a move, a curved arrow for a turn.
+export type Mark =
+  | { kind: "spot"; at: Point }
+  | { kind: "arrow"; from: Point; to: Point }
+  | { kind: "turn"; at: Point; degrees: number };
 
-export type Note = { message: string; mark?: Mark };
+// A slight change to the learner's own stroke that would have been better, shown by easing a copy of it.
+export type Fix = { kind: "rotate"; degrees: number } | { kind: "shift"; by: Point } | { kind: "scale"; factor: number };
+
+export type Note = { message: string; mark?: Mark; fix?: Fix };
 
 export type Judgement = { ok: true; notes: Note[] } | { ok: false; reason: MistakeReason; notes: [Note, ...Note[]] };
 

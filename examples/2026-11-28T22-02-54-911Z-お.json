@@ -1,4 +1,5 @@
 {
+ "id": 7,
  "char": "お",
  "mode": "recall",
  "note": "the hint stroke needs to be relative to the drawing, so it needs to handle transportation and scale",

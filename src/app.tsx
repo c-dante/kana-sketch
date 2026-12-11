@@ -12,6 +12,7 @@ import { ImportConfirm } from "./screens/ImportConfirm";
 import { Lesson } from "./screens/Lesson";
 import { Review } from "./screens/Review";
 import { Stats } from "./screens/Stats";
+import { Settings } from "./screens/Settings";
 import { Tips } from "./screens/Tips";
 import { Transfer } from "./screens/Transfer";
 import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
@@ -23,11 +24,12 @@ const PRACTICE_SIZE = 10;
 type Screen =
   | { name: "home" }
   | { name: "lesson"; char: string }
-  | { name: "review"; title: string; queue: string[]; full?: boolean }
+  | { name: "review"; title: string; queue: string[]; full?: boolean; single?: boolean }
   | { name: "flashcards"; mode: FlashcardMode; queue: string[] }
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
+  | { name: "settings" }
   | { name: "changelog" }
   | { name: "import"; code: string };
 
@@ -100,11 +102,12 @@ export function App() {
             onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
             onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
             onPick={(char) =>
-              setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char] } : { name: "lesson", char })
+              setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char], single: true } : { name: "lesson", char })
             }
             onStats={() => setScreen({ name: "stats" })}
             onTransfer={() => setScreen({ name: "transfer" })}
             onTips={() => setScreen({ name: "tips" })}
+            onSettings={() => setScreen({ name: "settings" })}
             onChangelog={() => setScreen({ name: "changelog" })}
           />
         );
@@ -143,6 +146,7 @@ export function App() {
               })
             }
             onComplete={screen.full ? () => commit((p) => ({ ...p, lastFullReview: Date.now() })) : undefined}
+            exitWhenDone={screen.single}
             onExit={goHome}
           />
         );
@@ -152,6 +156,8 @@ export function App() {
         return <Stats profile={profile} onExit={goHome} />;
       case "tips":
         return <Tips onExit={goHome} />;
+      case "settings":
+        return <Settings onExit={goHome} />;
       case "changelog":
         return <Changelog onExit={goHome} />;
       case "transfer":

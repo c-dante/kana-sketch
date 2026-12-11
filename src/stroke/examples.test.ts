@@ -15,7 +15,13 @@ const labelled = readdirSync(EXAMPLES_DIR)
   .sort()
   .flatMap((file) => {
     const example = JSON.parse(readFileSync(new URL(file, EXAMPLES_DIR), "utf8")) as DrawingExample;
-    return replayAttempts(example).flatMap(({ attempt, input }, index) =>
+    let replayed;
+    try {
+      replayed = replayAttempts(example);
+    } catch (error) {
+      throw new Error(`examples/${file} (#${example.id}) can't be replayed: ${error}. Delete it in /grader.html`);
+    }
+    return replayed.flatMap(({ attempt, input }, index) =>
       attempt.label ? [{ id: `${file}#${index}`, char: example.char, attempt, input, label: attempt.label }] : [],
     );
   });

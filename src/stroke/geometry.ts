@@ -76,20 +76,28 @@ export function warp(rows: number, cols: number, cost: (row: number, col: number
 export const align = (drawn: Point[], reference: Point[]) =>
   warp(drawn.length, reference.length, (i, j) => distance(drawn[i]!, reference[j]!));
 
-// Net signed turning along a polyline in degrees; wobbles cancel out, loops add up to about 360.
-export function totalTurning(points: Point[]): number {
-  let total = 0;
-  for (let i = 2; i < points.length; i++) {
-    const a = points[i - 2]!;
-    const b = points[i - 1]!;
-    const c = points[i]!;
-    if (distance(a, b) === 0 || distance(b, c) === 0) continue;
-    let turn = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x);
-    while (turn > Math.PI) turn -= 2 * Math.PI;
-    while (turn < -Math.PI) turn += 2 * Math.PI;
-    total += turn;
-  }
-  return (total * 180) / Math.PI;
+const heading = (from: Point, to: Point) => (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+
+const wrapDegrees = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+const headings = (points: Point[]) => points.slice(1).map((p, i) => heading(points[i]!, p));
+
+function circularMean(degrees: number[]): number {
+  const radians = degrees.map((d) => (d * Math.PI) / 180);
+  const x = radians.reduce((sum, r) => sum + Math.cos(r), 0);
+  const y = radians.reduce((sum, r) => sum + Math.sin(r), 0);
+  return (Math.atan2(y, x) * 180) / Math.PI;
+}
+
+// How sharply a polyline turns at each point: the net turn across the `span` steps either side, in degrees.
+export function localTurns(points: Point[], span = 1): number[] {
+  const turns = points.map((p, k) => {
+    const before = points[k - 1];
+    const after = points[k + 1];
+    if (!before || !after || distance(before, p) === 0 || distance(p, after) === 0) return 0;
+    return wrapDegrees(heading(p, after) - heading(before, p));
+  });
+  return points.map((_, k) => Math.abs(turns.slice(Math.max(k - span, 0), k + span + 1).reduce((sum, t) => sum + t, 0)));
 }
 
 function segmentCrossing(a: Point, b: Point, c: Point, d: Point): Point | null {
@@ -112,46 +120,70 @@ export function crossings(first: Point[], second: Point[]): Point[] {
   return found;
 }
 
+// Loops a polyline makes by crossing itself: where each closes, and the area it encloses.
+export function selfLoops(points: Point[]): { at: Point; area: number }[] {
+  const found: { at: Point; area: number }[] = [];
+  for (let i = 1; i < points.length; i++)
+    for (let j = i + 2; j < points.length; j++) {
+      const at = segmentCrossing(points[i - 1]!, points[i]!, points[j - 1]!, points[j]!);
+      if (!at) continue;
+      const ring = [at, ...points.slice(i, j)];
+      const twice = ring.reduce((sum, p, k) => {
+        const q = ring[(k + 1) % ring.length]!;
+        return sum + p.x * q.y - q.x * p.y;
+      }, 0);
+      found.push({ at, area: Math.abs(twice) / 2 });
+    }
+  return found;
+}
+
+// The point on a polyline closest to `point`.
+export function nearestOnPolyline(point: Point, line: Point[]): Point {
+  if (line.length === 0) throw new Error("nearestOnPolyline needs a polyline with at least one point");
+  let best = line[0]!;
+  for (let k = 1; k < line.length; k++) {
+    const [a, b] = [line[k - 1]!, line[k]!];
+    const length = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+    const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / length));
+    const candidate = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    if (distance(point, candidate) < distance(point, best)) best = candidate;
+  }
+  return best;
+}
+
 export type Frame = { scale: number; offset: Point };
 
 export const applyFrame = ({ scale, offset }: Frame, points: Point[]) =>
   points.map((p) => ({ x: p.x * scale + offset.x, y: p.y * scale + offset.y }));
 
-// Uniform scale (kept within bounds) and shift that best map reference points onto their drawn counterparts.
-export function fitFrame(pairs: { drawn: Point[]; reference: Point[] }[], bounds = { min: 0, max: Infinity }): Frame {
-  const drawn = pairs.flatMap((p) => p.drawn);
-  const reference = pairs.flatMap((p) => p.reference);
-  if (drawn.length === 0 || drawn.length !== reference.length)
-    throw new Error("fitFrame needs matching, non-empty drawn and reference points; resample each pair to the same count");
-  const drawnCentre = centroid(drawn);
-  const refCentre = centroid(reference);
+// Uniform scale (kept within bounds) and shift that best map reference points onto their drawn counterparts,
+// each pair counting by its weight.
+export function fitFrame(
+  pairs: { drawn: Point[]; reference: Point[]; weight: number }[],
+  bounds = { min: 0, max: Infinity },
+): Frame {
+  const points = pairs.flatMap(({ drawn, reference, weight }) => {
+    if (drawn.length === 0 || drawn.length !== reference.length)
+      throw new Error("fitFrame needs matching, non-empty drawn and reference points; resample each pair to the same count");
+    if (!(weight > 0)) throw new Error(`fitFrame weights must be positive, got ${weight}; weigh each pair by its length`);
+    return drawn.map((d, i) => ({ d, r: reference[i]!, w: weight / drawn.length }));
+  });
+  if (points.length === 0) throw new Error("fitFrame needs at least one pair of strokes");
+  const total = points.reduce((sum, p) => sum + p.w, 0);
+  const weighted = (pick: (p: (typeof points)[number]) => Point) => ({
+    x: points.reduce((sum, p) => sum + pick(p).x * p.w, 0) / total,
+    y: points.reduce((sum, p) => sum + pick(p).y * p.w, 0) / total,
+  });
+  const drawnCentre = weighted((p) => p.d);
+  const refCentre = weighted((p) => p.r);
   let across = 0;
   let spread = 0;
-  reference.forEach((r, i) => {
-    const d = drawn[i]!;
-    across += (d.x - drawnCentre.x) * (r.x - refCentre.x) + (d.y - drawnCentre.y) * (r.y - refCentre.y);
-    spread += (r.x - refCentre.x) ** 2 + (r.y - refCentre.y) ** 2;
-  });
+  for (const { d, r, w } of points) {
+    across += w * ((d.x - drawnCentre.x) * (r.x - refCentre.x) + (d.y - drawnCentre.y) * (r.y - refCentre.y));
+    spread += w * ((r.x - refCentre.x) ** 2 + (r.y - refCentre.y) ** 2);
+  }
   const scale = Math.min(Math.max(spread === 0 ? 1 : across / spread, bounds.min), bounds.max);
   return { scale, offset: { x: drawnCentre.x - scale * refCentre.x, y: drawnCentre.y - scale * refCentre.y } };
-}
-
-// Heading along a polyline in degrees, unwrapped so a loop keeps counting up instead of jumping back.
-export function headings(points: Point[]): number[] {
-  const result: number[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const raw = (Math.atan2(points[i]!.y - points[i - 1]!.y, points[i]!.x - points[i - 1]!.x) * 180) / Math.PI;
-    const previous = result.at(-1);
-    if (previous === undefined) {
-      result.push(raw);
-      continue;
-    }
-    let next = raw;
-    while (next - previous > 180) next -= 360;
-    while (next - previous < -180) next += 360;
-    result.push(next);
-  }
-  return result;
 }
 
 const MAX_TILT_DEGREES = 45;
@@ -161,13 +193,12 @@ const MAX_TILT_DEGREES = 45;
 export function headingGap(drawn: Point[], reference: Point[]): { gap: number; tilt: number } {
   const own = headings(drawn);
   const ref = headings(reference);
-  const mean = (pairs: [number, number][], value: (i: number, j: number) => number) =>
-    pairs.reduce((sum, [i, j]) => sum + value(i, j), 0) / pairs.length;
-  const alongLength = own.map((_, i): [number, number] => [i, Math.round((i * (ref.length - 1)) / Math.max(own.length - 1, 1))]);
-  const rawTilt = mean(alongLength, (i, j) => own[i]! - ref[j]!);
+  const alongLength = own.map((_, i) => wrapDegrees(own[i]! - ref[Math.round((i * (ref.length - 1)) / Math.max(own.length - 1, 1))]!));
+  const rawTilt = circularMean(alongLength);
   const tilt = Math.max(-MAX_TILT_DEGREES, Math.min(MAX_TILT_DEGREES, rawTilt));
-  const leftover = (i: number, j: number) => Math.abs(own[i]! - tilt - ref[j]!);
-  return { gap: mean(warp(own.length, ref.length, leftover), leftover), tilt };
+  const leftover = (i: number, j: number) => Math.abs(wrapDegrees(own[i]! - tilt - ref[j]!));
+  const pairs = warp(own.length, ref.length, leftover);
+  return { gap: pairs.reduce((sum, [i, j]) => sum + leftover(i, j), 0) / pairs.length, tilt };
 }
 
 // Rotate a polyline about its own centre by `degrees` (positive turns the same way as screen headings).
