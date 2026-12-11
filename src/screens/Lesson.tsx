@@ -20,11 +20,13 @@ type Props = {
 export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onExit }: Props) {
   const [step, setStep] = useState<Step>("trace");
   const [finishedWith, setFinishedWith] = useState<MistakeTally | null>(null);
+  const [learned, setLearned] = useState(false);
 
   const continueFrom = (current: Step, mistakes: MistakeTally) => {
     setFinishedWith(null);
     if (current === "trace") return setStep("recall");
-    onLearned(kana.char, mistakes);
+    if (!learned) onLearned(kana.char, mistakes);
+    setLearned(true);
     setStep("done");
   };
 
@@ -53,7 +55,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
         <>
           <div class="big-char">{kana.char}</div>
           <p class="hint">Learned! {kana.char} is now in your review deck.</p>
-          <div class="actions">
+          <div class="actions decision">
             {next ? (
               <button class="primary" onClick={onNext}>
                 Next: {next.char} ({next.romaji})
@@ -66,6 +68,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
                 Review · {dueCount} due
               </button>
             )}
+            <button onClick={() => setStep("trace")}>Trace it again</button>
             <button onClick={onExit}>Home</button>
           </div>
         </>

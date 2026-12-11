@@ -68,7 +68,8 @@ button.primary {
   color: white;
 }
 
-button.link {
+button.link,
+a.link {
   border: none;
   background: none;
   padding: 0.25rem;
@@ -320,6 +321,12 @@ button.link {
   justify-content: center;
 }
 
+.grader-pick {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 .pad-answer {
   position: absolute;
   inset: 0;
@@ -449,4 +456,22 @@ label.button {
   margin: 0;
   padding-left: 1.2rem;
   line-height: 1.45;
+}
+
+.settings-preview {
+  width: min(12rem, 60vw);
+  margin: 1rem auto 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+
+.settings-demo {
+  display: block;
+  width: 100%;
+}
+
+[data-hand="right"] .actions.decision {
+  flex-direction: row-reverse;
 }

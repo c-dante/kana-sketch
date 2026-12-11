@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gradeStroke, type Point } from "./grade";
+import type { Point } from "../geometry";
+import { alignmentGrader } from "./alignment";
 
 const line = (from: Point, to: Point, steps = 20): Point[] =>
   Array.from({ length: steps + 1 }, (_, i) => ({
@@ -20,7 +21,12 @@ const horizontal = line({ x: 20, y: 30 }, { x: 90, y: 30 });
 const vertical = line({ x: 55, y: 15 }, { x: 55, y: 95 });
 const references = [horizontal, vertical];
 
-describe("gradeStroke", () => {
+const gradeStroke = (drawn: Point[], refs: Point[][], index: number) => {
+  const judgement = alignmentGrader.judge({ drawn, accepted: refs.slice(0, index), references: refs });
+  return judgement.ok ? { ok: true } : { ok: false, reason: judgement.reason };
+};
+
+describe("alignment grader", () => {
   it("accepts a shaky, slightly offset copy of the expected stroke", () => {
     const drawn = wobble(horizontal, 3).map((p) => ({ x: p.x + 4, y: p.y + 5 }));
     expect(gradeStroke(drawn, references, 0)).toEqual({ ok: true });
@@ -63,7 +69,16 @@ describe("gradeStroke", () => {
     expect(gradeStroke(arc(55, 60, 35), [straight], 0)).toEqual({ ok: false, reason: "shape" });
   });
 
-  it("rejects an out-of-range stroke index with a clear error", () => {
-    expect(() => gradeStroke(horizontal, references, 2)).toThrow(/index 2/);
+  it("circles where a misshapen stroke strays", () => {
+    const bumped = horizontal.map((p) => (p.x > 60 && p.x < 70 ? { x: p.x, y: p.y - 40 } : p));
+    const judgement = alignmentGrader.judge({ drawn: bumped, accepted: [], references });
+    expect(judgement.ok).toBe(false);
+    const mark = judgement.notes[0]?.mark;
+    expect(mark?.kind === "spot" && mark.at.x).toBeGreaterThan(58);
+    expect(mark?.kind === "spot" && mark.at.x).toBeLessThan(72);
+  });
+
+  it("refuses to grade once every stroke is accepted", () => {
+    expect(() => gradeStroke(horizontal, references, 2)).toThrow(/already accepted/);
   });
 });

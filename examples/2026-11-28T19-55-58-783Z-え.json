@@ -1,4 +1,5 @@
 {
+ "id": 2,
  "char": "え",
  "mode": "recall",
  "note": "feels like this should be close enough",
@@ -278,7 +279,7 @@
      "y": 82.6
     }
    ],
-   "review": "disagree"
+   "label": "accept"
   },
   {
    "expectedStroke": 1,
@@ -541,7 +542,7 @@
      "y": 75.2
     }
    ],
-   "review": "disagree"
+   "label": "accept"
   }
  ],
  "references": [

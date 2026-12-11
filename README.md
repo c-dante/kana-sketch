@@ -36,13 +36,23 @@ leaves the existing file unchanged.
 
 ## Tuning the stroke grader
 
-In `pnpm dev`, the drawing pad has a **Save drawing** button that writes every stroke attempt, the grader's
-verdict, and the sampled reference strokes to `examples/`. Open `/grader.html` to see each attempt drawn
-against its reference with every check's measurement, and mark each verdict as the right or wrong call.
-The grader lives in `src/stroke/grade.ts`; its limits are in `TOLERANCE`.
+Graders are interchangeable. Each one lives in `src/stroke/graders/` and implements the `Grader` type in
+`src/stroke/grader.ts`:
 
-Every labelled attempt becomes a test in `src/stroke/examples.test.ts`: `pnpm check` fails if the grader stops
-agreeing with a label. Attempts the grader is known to get wrong are listed in `KNOWN_MISSES` there; when a change
+- `judge` accepts or rejects a stroke and returns notes for the learner. A note can carry a circle that the pad draws
+  around a spot, and notes can come with an accepted stroke too, as feedback rather than a rejection.
+- `inspect` returns the grader's measurements and diagrams for the review page.
+
+To try a new grader, add it to `GRADERS` in `src/stroke/graders/index.ts`. The app uses `DEFAULT_GRADER`. Under
+`pnpm dev`, a picker under the pad switches graders, and the choice is remembered in the browser.
+
+In `pnpm dev`, the drawing pad also has a **Save drawing** button that writes every stroke attempt, the verdict and
+grader that judged it, and the sampled reference strokes to `examples/`. Open `/grader.html` to see every grader's
+verdict, circles and checks for each attempt side by side, and label whether the stroke should be accepted. The list
+shows how many labels each grader agrees with.
+
+Every labelled attempt becomes a test in `src/stroke/examples.test.ts` for the default grader: `pnpm check` fails if
+it stops agreeing with a label. Attempts it's known to get wrong are listed in `KNOWN_MISSES` there; when a change
 fixes one, its test fails with a reminder to remove it from the list.
 
 Neither the endpoint nor `grader.html` is part of the production build.

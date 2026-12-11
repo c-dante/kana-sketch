@@ -1,4 +1,5 @@
 {
+ "id": 3,
  "char": "か",
  "mode": "trace",
  "note": "the 3rd stroke passed but it's the wrong motion, it wrongly curved away",
@@ -192,7 +193,7 @@
      "y": 55.3
     }
    ],
-   "review": "disagree"
+   "label": "reject"
   }
  ],
  "references": [
