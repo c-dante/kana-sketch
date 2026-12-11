@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { distance, type Point } from "../geometry";
+import { crossings, type Point } from "../geometry";
+import { applyFix } from "../marks";
 import { structureGrader } from "./structure";
 
 const line = (from: Point, to: Point, steps = 20): Point[] =>
@@ -47,12 +48,11 @@ describe("structure grader", () => {
     expect(verdict).toMatchObject({ ok: false, reason: "shape" });
   });
 
-  it("notes a stroke that should cross an earlier one, and circles where", () => {
+  it("notes a stroke that should cross an earlier one, with a nudge of the learner's stroke that makes it cross", () => {
     const short = line({ x: 55, y: 35 }, { x: 55, y: 95 });
-    const verdict = judge(short, [horizontal], cross);
-    expect(verdict.notes.map((n) => n.message)).toContain("This should cross stroke 1.");
-    const mark = verdict.notes.find((n) => n.message.includes("cross"))?.mark;
-    expect(mark?.kind === "spot" && distance(mark.at, { x: 55, y: 30 })).toBeLessThan(7);
+    const note = judge(short, [horizontal], cross).notes.find((n) => n.message === "This should cross stroke 1.");
+    expect(note?.fix).toBeDefined();
+    expect(crossings(applyFix(short, note!.fix!), horizontal)).not.toEqual([]);
   });
 
   it("accepts a bar at a different slant but says so", () => {

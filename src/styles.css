@@ -471,3 +471,7 @@ label.button {
   display: block;
   width: 100%;
 }
+
+[data-hand="right"] .actions.decision {
+  flex-direction: row-reverse;
+}

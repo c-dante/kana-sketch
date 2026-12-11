@@ -55,7 +55,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
         <>
           <div class="big-char">{kana.char}</div>
           <p class="hint">Learned! {kana.char} is now in your review deck.</p>
-          <div class="actions">
+          <div class="actions decision">
             {next ? (
               <button class="primary" onClick={onNext}>
                 Next: {next.char} ({next.romaji})

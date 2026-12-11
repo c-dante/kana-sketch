@@ -44,7 +44,7 @@ export function Review({ title, initialQueue, next, onGrade, onComplete, exitWhe
       <section class="screen">
         <div class="big-char">✓</div>
         <p class="hint">{title} complete.</p>
-        <div class="actions">
+        <div class="actions decision">
           {next && (
             <button class="primary" onClick={onLearn}>
               Learn {next.char} ({next.romaji})
@@ -135,7 +135,7 @@ export function Review({ title, initialQueue, next, onGrade, onComplete, exitWhe
             <>
               <p class={`verdict ${phase.result.remembered ? "good" : "bad"}`}>{describe(phase.result)}</p>
               {phase.result.remembered ? (
-                <div class="actions">
+                <div class="actions decision">
                   <button class="primary" onClick={() => nextCard(phase.result.extra || !phase.result.relearning)}>
                     Next
                   </button>

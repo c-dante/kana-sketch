@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor } from "../data/kana";
-import { TRACE_SPEEDS, loadSettings, saveSettings, type TraceSpeed } from "../settings";
+import { HANDS, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type TraceSpeed } from "../settings";
 
 const PREVIEW = kanaFor("あ");
 
@@ -10,10 +10,13 @@ export function Settings({ onExit }: { onExit: () => void }) {
   const [settings, setSettings] = useState(loadSettings);
   const [run, setRun] = useState(0);
 
-  const chooseSpeed = (traceSpeed: TraceSpeed) => {
-    const next = { ...settings, traceSpeed };
+  const change = (next: typeof settings) => {
     saveSettings(next);
     setSettings(next);
+  };
+
+  const chooseSpeed = (traceSpeed: TraceSpeed) => {
+    change({ ...settings, traceSpeed });
     setRun(run + 1);
   };
 
@@ -44,6 +47,21 @@ export function Settings({ onExit }: { onExit: () => void }) {
         <StrokeAnimation key={`${settings.traceSpeed}-${run}`} kana={PREVIEW} class="settings-demo" />
       </div>
       <p class="hint small">Tap the preview to play it again.</p>
+
+      <h2 class="section-title">Handedness</h2>
+      <p class="hint">Puts the main button, like Next, on the side your thumb reaches most easily.</p>
+      <div class="actions" role="radiogroup" aria-label="Handedness">
+        {(Object.keys(HANDS) as Hand[]).map((hand) => (
+          <button
+            role="radio"
+            aria-checked={settings.hand === hand}
+            class={settings.hand === hand ? "primary" : ""}
+            onClick={() => change({ ...settings, hand })}
+          >
+            {HANDS[hand].label}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

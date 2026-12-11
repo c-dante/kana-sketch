@@ -27,13 +27,14 @@ export const LIMITS = {
   length: { min: 0.6, max: 1.6 },
   slantDegrees: 25,
   minDetailLength: 40,
-  reach: 0.85,
+  reach: 0.75,
   minCurveLength: 25,
   minShapeLength: 12,
   reversedRatio: 0.6,
   corner: { minDegrees: 75, marginDegrees: 45, smoothDegrees: 45, span: 2, slack: 4, endTrim: 6, tailOverlap: 0.1 },
   join: { guide: 0.04, drawn: 0.05, foldBack: 0.5 },
   loopSize: 0.08,
+  crossing: { nearEnd: 0.06, overshoot: 0.05 },
 };
 
 const DETAIL_COUNT = 64;
@@ -71,7 +72,7 @@ type Measurement = {
   corners: { angular: Corner | null; rounded: Corner | null } | null;
   join: { at: Point; gap: [Point, Point]; reference: number; drawn: number } | null;
   touches: Touch[];
-  crossings: { stroke: number; drawn: Point[]; reference: Point[] }[];
+  crossings: { stroke: number; drawn: Point[]; reference: Point[]; toward: { from: Point; to: Point } }[];
 };
 
 // Centre a stroke and divide out its size, so only its shape is left.
@@ -159,6 +160,23 @@ const loopsIn = (points: Point[], size: number) =>
 
 const endOf = (points: Point[], end: "start" | "end") => (end === "start" ? points[0]! : points.at(-1)!);
 
+// Crossings away from either stroke's ends: a finger overshooting where two strokes meet end-on is a touch, not a cross.
+function crossingsBetween(first: Point[], second: Point[], size: number): Point[] {
+  const ends = [first[0]!, first.at(-1)!, second[0]!, second.at(-1)!];
+  return crossings(first, second).filter((at) => ends.every((end) => distance(at, end) > LIMITS.crossing.nearEnd * size));
+}
+
+// Where this stroke comes closest to an earlier one, and a point just past it there: the move that would make them cross.
+function towardCrossing(drawn: Point[], earlier: Point[], size: number): { from: Point; to: Point } {
+  const [from, nearest] = drawn
+    .map((p): [Point, Point] => [p, nearestOnPolyline(p, earlier)])
+    .reduce((best, pair) => (distance(...pair) < distance(...best) ? pair : best));
+  const gap = distance(from, nearest);
+  if (gap === 0) return { from, to: nearest };
+  const past = (gap + LIMITS.crossing.overshoot * size) / gap;
+  return { from, to: { x: from.x + (nearest.x - from.x) * past, y: from.y + (nearest.y - from.y) * past } };
+}
+
 // Where this stroke and an earlier one meet end-on in the guide (either one's end on the other), with the gap in the
 // guide and the drawing at each.
 function touches(drawn: Point[], expected: Point[], accepted: Point[][], placed: Point[][], size: number): Touch[] {
@@ -189,14 +207,15 @@ const touchMessage = ({ stroke, whose, end }: Touch) => {
   return end === "start" ? `Start this touching stroke ${stroke + 1}.` : `Carry this on until it touches stroke ${stroke + 1}.`;
 };
 
-// The learner's frame: fitted to the accepted strokes and this one as if it were `target`, longer strokes counting more.
-function frameFor(drawn: Point[], input: StrokeInput, references: Point[][], target: number): Frame {
+// The learner's frame: fitted to the accepted strokes, and this one as if it were `target` when given, longer strokes counting more.
+function frameFor(input: StrokeInput, references: Point[][], current?: { drawn: Point[]; target: number }): Frame {
   const pair = (points: Point[], reference: Point[]) => ({
     drawn: points,
     reference,
     weight: Math.max(pathLength(reference), LIMITS.minShapeLength),
   });
-  const pairs = [...input.accepted.map((points, i) => pair(resample(points), references[i]!)), pair(drawn, references[target]!)];
+  const pairs = input.accepted.map((points, i) => pair(resample(points), references[i]!));
+  if (current) pairs.push(pair(current.drawn, references[current.target]!));
   return fitFrame(pairs, LIMITS.scale);
 }
 
@@ -205,7 +224,7 @@ function measure(input: StrokeInput): Measurement {
   expectedStroke(input);
   const drawn = resample(input.drawn);
   const references = input.references.map((r) => resample(r));
-  const frame = frameFor(drawn, input, references, index);
+  const frame = frameFor(input, references, { drawn, target: index });
   const expected = applyFrame(frame, references[index]!);
   const size = UNITS * frame.scale;
   const isDot = pathLength(references[index]!) < LIMITS.minShapeLength;
@@ -238,8 +257,9 @@ function measure(input: StrokeInput): Measurement {
     ),
     crossings: input.accepted.map((points, stroke) => ({
       stroke,
-      drawn: crossings(drawn, resample(points)),
-      reference: crossings(expected, applyFrame(frame, references[stroke]!)),
+      drawn: crossingsBetween(drawn, resample(points), size),
+      reference: crossingsBetween(expected, applyFrame(frame, references[stroke]!), size),
+      toward: towardCrossing(drawn, resample(points), size),
     })),
   };
 }
@@ -331,11 +351,33 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
     });
   for (const c of m.crossings) {
     if (c.reference.length > 0 && c.drawn.length === 0)
-      notes.push({ message: `This should cross stroke ${c.stroke + 1}.`, mark: spot(c.reference[0]!) });
+      notes.push({
+        message: `This should cross stroke ${c.stroke + 1}.`,
+        mark: arrow(c.toward.from, c.toward.to),
+        fix: { kind: "shift", by: { x: c.toward.to.x - c.toward.from.x, y: c.toward.to.y - c.toward.from.y } },
+      });
     if (c.reference.length === 0 && c.drawn.length > 0)
       notes.push({ message: `This shouldn't cross stroke ${c.stroke + 1}.`, mark: spot(c.drawn[0]!) });
   }
   return notes;
+}
+
+function matchesLaterStroke(drawn: Point[], input: StrokeInput, references: Point[][]): boolean {
+  return references.slice(input.accepted.length + 1).some((later, offset) => {
+    const frame = frameFor(input, references, { drawn, target: input.accepted.length + 1 + offset });
+    const placed = applyFrame(frame, later);
+    return (
+      shapeGap(drawn, placed) <= LIMITS.shapeGap &&
+      (pathLength(later) < LIMITS.minCurveLength || headingGap(drawn, placed).gap <= LIMITS.headingGapDegrees) &&
+      distance(centroid(drawn), centroid(placed)) / (UNITS * frame.scale) <= LIMITS.placement.note
+    );
+  });
+}
+
+// Where the next stroke starts relative to what the learner has written so far, or on the guide before they've written anything.
+function nextStart(input: StrokeInput, references: Point[][]): Point {
+  const next = references[input.accepted.length]!;
+  return input.accepted.length === 0 ? next[0]! : applyFrame(frameFor(input, references), next)[0]!;
 }
 
 function judge(input: StrokeInput): Judgement {
@@ -349,29 +391,22 @@ function judge(input: StrokeInput): Judgement {
       notes: [{ message: "Right stroke, wrong direction. Start from the circle.", mark: spot(m.expected[0]!) }],
     };
   const fits = shapeFits(m) && m.placement <= LIMITS.placement.reject;
-  if (!fits) {
-    const references = input.references.map((r) => resample(r));
-    const matchesLater = references.slice(input.accepted.length + 1).some((later, offset) => {
-      const frame = frameFor(drawn, input, references, input.accepted.length + 1 + offset);
-      const placed = applyFrame(frame, later);
-      return (
-        shapeGap(drawn, placed) <= LIMITS.shapeGap &&
-        (pathLength(later) < LIMITS.minCurveLength || headingGap(drawn, placed).gap <= LIMITS.headingGapDegrees) &&
-        distance(centroid(drawn), centroid(placed)) / (UNITS * frame.scale) <= LIMITS.placement.note
-      );
-    });
-    if (matchesLater)
-      return {
-        ok: false,
-        reason: "order",
-        notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: spot(m.expected[0]!) }],
-      };
-  }
+  const references = input.references.map((r) => resample(r));
+  if (!fits && matchesLaterStroke(drawn, input, references))
+    return {
+      ok: false,
+      reason: "order",
+      notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: spot(nextStart(input, references)) }],
+    };
   if (!shapeFits(m))
     return {
       ok: false,
       reason: "shape",
-      notes: [{ message: "The shape is off around the circle.", mark: spot(worstSpot(drawn, m.expected)) }, ...notes],
+      notes: [
+        m.loops && loopMismatch(m) && m.loops.reference.length > 0
+          ? { message: "This should loop round and cross itself here.", mark: spot(m.loops.reference[0]!) }
+          : { message: "The shape is off around the circle.", mark: spot(worstSpot(drawn, m.expected)) },
+      ],
     };
   if (m.placement > LIMITS.placement.reject)
     return {
@@ -396,7 +431,7 @@ function checks(m: Measurement): Check[] {
     value: `${c.drawn.length > 0 ? "yes" : "no"} (guide: ${c.reference.length > 0 ? "yes" : "no"})`,
     limit: "same",
     passed: c.drawn.length > 0 === c.reference.length > 0,
-    about: `Whether this stroke crosses stroke ${c.stroke + 1}, compared with the guide. Feedback only.`,
+    about: `Whether this stroke crosses stroke ${c.stroke + 1}, compared with the guide. Crossings within ${LIMITS.crossing.nearEnd} of your character's size of either stroke's end count as touching. Feedback only.`,
   }));
   return [
     {
