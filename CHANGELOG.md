@@ -4,6 +4,12 @@ What changed in each release of Kana Sketch, newest first. The app shows the ent
 seen yet, so write them for learners, not developers. `pnpm check` fails unless the newest entry's version matches
 `package.json`.
 
+## 0.3.0 - 2026-12-11
+
+- Fairer stroke checking: it adjusts to the size and position you write at, and circles slant, length and placement
+  slips as tips instead of failing the stroke.
+- New: choose how strokes are checked in Settings, if you prefer the stricter original checker.
+
 ## 0.2.0 - 2026-12-05
 
 - Practice and flashcards now mix in characters you know well, not just your weakest ones.

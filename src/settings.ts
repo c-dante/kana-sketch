@@ -1,3 +1,5 @@
+import { DEFAULT_GRADER, GRADERS, graderById } from "./stroke/graders";
+
 const KEY = "kana-sketch:settings:v1";
 
 export const TRACE_SPEEDS = {
@@ -15,11 +17,15 @@ export type TraceSpeed = keyof typeof TRACE_SPEEDS;
 
 export type Hand = keyof typeof HANDS;
 
-export type Settings = { traceSpeed: TraceSpeed; hand: Hand };
+export type Settings = { traceSpeed: TraceSpeed; hand: Hand; grader: string };
 
-const DEFAULTS: Settings = { traceSpeed: "normal", hand: "right" };
+const DEFAULTS: Settings = { traceSpeed: "normal", hand: "right", grader: DEFAULT_GRADER.id };
 
-const CHOICES: { [K in keyof Settings]: Record<Settings[K], unknown> } = { traceSpeed: TRACE_SPEEDS, hand: HANDS };
+const CHOICES: { [K in keyof Settings]: Record<Settings[K], unknown> } = {
+  traceSpeed: TRACE_SPEEDS,
+  hand: HANDS,
+  grader: Object.fromEntries(GRADERS.map((g) => [g.id, g])),
+};
 
 const valid = <K extends keyof Settings>(key: K, value: unknown): value is Settings[K] =>
   typeof value === "string" && value in CHOICES[key];
@@ -31,11 +37,15 @@ export function loadSettings(): Settings {
     return {
       traceSpeed: valid("traceSpeed", saved.traceSpeed) ? saved.traceSpeed : DEFAULTS.traceSpeed,
       hand: valid("hand", saved.hand) ? saved.hand : DEFAULTS.hand,
+      grader: valid("grader", saved.grader) ? saved.grader : DEFAULTS.grader,
     };
   } catch {
     return DEFAULTS;
   }
 }
+
+// The stroke grader the learner chose, or the default.
+export const activeGrader = () => graderById(loadSettings().grader);
 
 // Reflect settings that styling depends on onto the page, e.g. which side the main button sits.
 export function applySettings(settings: Settings) {

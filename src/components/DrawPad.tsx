@@ -5,7 +5,8 @@ import { saveExample, type StrokeAttempt } from "../examples";
 import { emptyTally, type MistakeTally } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
 import type { Judgement, Note } from "../stroke/grader";
-import { GRADERS, activeGrader, chooseGrader } from "../stroke/graders";
+import { activeGrader, loadSettings, saveSettings } from "../settings";
+import { GRADERS, graderById } from "../stroke/graders";
 import { applyFix, markPath } from "../stroke/marks";
 import { samplePath } from "../stroke/sample";
 import { ReplayButton, StrokeAnimation } from "./StrokeDemo";
@@ -326,7 +327,11 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
           <select
             class="grader-pick"
             value={grader.id}
-            onChange={(event) => setGrader(chooseGrader(event.currentTarget.value))}
+            onChange={(event) => {
+              const id = event.currentTarget.value;
+              saveSettings({ ...loadSettings(), grader: id });
+              setGrader(graderById(id));
+            }}
             title="Grader used for the next stroke (dev only)"
           >
             {GRADERS.map((g) => (
