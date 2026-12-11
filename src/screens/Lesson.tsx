@@ -61,7 +61,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
                 Next: {next.char} ({next.romaji})
               </button>
             ) : (
-              <p class="hint">That's every hiragana!</p>
+              <p class="hint">That's every {kana.script}!</p>
             )}
             {dueCount > 0 && (
               <button class={next ? "" : "primary"} onClick={onReview}>

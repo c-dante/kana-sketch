@@ -4,7 +4,8 @@ import { join } from "node:path";
 const KANJIVG_TAG = "r20260714";
 const KANJIVG_URL = `https://raw.githubusercontent.com/KanjiVG/kanjivg/${KANJIVG_TAG}/kanji`;
 const OUT_FILE = "src/data/strokes.json";
-const CHARS = JSON.parse(readFileSync("src/data/gojuon.json", "utf8")).map(([char]) => char);
+const SCRIPT_FILES = ["src/data/hiragana.json", "src/data/katakana.json"];
+const CHARS = SCRIPT_FILES.flatMap((file) => JSON.parse(readFileSync(file, "utf8")).map(([char]) => char));
 
 const USAGE = `Usage:
   pnpm strokes               download KanjiVG ${KANJIVG_TAG} and build ${OUT_FILE}
