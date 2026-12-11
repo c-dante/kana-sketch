@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { crossings, type Point } from "../geometry";
 import { applyFix } from "../marks";
@@ -30,7 +30,12 @@ const horizontal = line({ x: 20, y: 30 }, { x: 90, y: 30 });
 const vertical = line({ x: 55, y: 15 }, { x: 55, y: 95 });
 const cross = [horizontal, vertical];
 
-const example = (file: string) => JSON.parse(readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8"));
+const examplePath = (file: string) => new URL(`../../../examples/${file}`, import.meta.url);
+
+const example = (file: string) => JSON.parse(readFileSync(examplePath(file), "utf8"));
+
+// Saved drawings stay on the machine that drew them, so tests built on one skip where it isn't present.
+const withExample = (file: string) => it.skipIf(!existsSync(examplePath(file)));
 
 const judge = (drawn: Point[], accepted: Point[][], references: Point[][]) =>
   structureGrader.judge({ drawn, accepted, references });
@@ -70,7 +75,7 @@ describe("structure grader", () => {
     expect(judge(vertical, [], cross)).toMatchObject({ ok: false, reason: "order" });
   });
 
-  it("passes the saved の but notes its open top and its angular right side", () => {
+  withExample("2026-12-11T02-20-21-370Z-の.json")("passes the saved の but notes its open top and its angular right side", () => {
     const saved = example("2026-12-11T02-20-21-370Z-の.json");
     const verdict = judge(saved.attempts[0].points, [], saved.references);
     expect(verdict.ok).toBe(true);
@@ -80,7 +85,7 @@ describe("structure grader", () => {
     ]);
   });
 
-  it("doesn't call going back over a sharp point a loop, as in the saved ん", () => {
+  withExample("2026-12-11T03-55-44-880Z-ん.json")("doesn't call going back over a sharp point a loop, as in the saved ん", () => {
     const saved = example("2026-12-11T03-55-44-880Z-ん.json");
     expect(judge(saved.attempts[0].points, [], saved.references)).toEqual({ ok: true, notes: [] });
   });
