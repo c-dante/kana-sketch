@@ -245,6 +245,18 @@ a.link {
   opacity: 0.4;
 }
 
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .grid {
   width: 100%;
   display: grid;
