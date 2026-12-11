@@ -1,10 +1,12 @@
-import { HIRAGANA, type Kana } from "../data/kana";
+import { KANA_BY_SCRIPT, SCRIPTS, type Kana, type Script } from "../data/kana";
 import type { Deck } from "../srs/leitner";
 import { APP_COMMIT, APP_VERSION } from "../version";
 import type { FlashcardMode } from "./Flashcards";
 
 type Props = {
   deck: Deck;
+  script: Script;
+  onScript: (script: Script) => void;
   next: Kana | undefined;
   dueCount: number;
   onLearn: () => void;
@@ -21,15 +23,24 @@ type Props = {
   onChangelog: () => void;
 };
 
-// Dashboard: learn, review, practise, see progress, or pick any character.
-export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onSettings, onChangelog }: Props) {
+const TAB_LABELS: Record<Script, string> = { hiragana: "Hiragana あ", katakana: "Katakana ア" };
+
+// Dashboard: learn from the open script's page; review, practise and flashcards cover every learned character.
+export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onSettings, onChangelog }: Props) {
   const hasLearned = Object.keys(deck).length > 0;
   return (
     <section class="screen">
       <h1 class="title">Kana Sketch</h1>
+      <div class="tabs" role="tablist" aria-label="Script">
+        {SCRIPTS.map((s) => (
+          <button role="tab" class="tab" aria-selected={s === script} onClick={() => onScript(s)}>
+            {TAB_LABELS[s]}
+          </button>
+        ))}
+      </div>
       <div class="actions">
         <button class="primary" onClick={onLearn} disabled={!next}>
-          {next ? `Learn ${next.char} (${next.romaji})` : "All hiragana learned"}
+          {next ? `Learn ${next.char} (${next.romaji})` : `All ${script} learned`}
         </button>
         <button onClick={onReview} disabled={dueCount === 0}>
           Review · {dueCount} due
@@ -54,8 +65,8 @@ export function Home({ deck, next, dueCount, onLearn, onReview, fullReviewSugges
         </button>
       </div>
 
-      <div class="grid" aria-label="Progress">
-        {HIRAGANA.map((k) => {
+      <div class="grid" aria-label={`${script} progress`}>
+        {KANA_BY_SCRIPT[script].map((k) => {
           const box = deck[k.char]?.box;
           return (
             <button

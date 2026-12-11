@@ -4,6 +4,14 @@ What changed in each release of Kana Sketch, newest first. The app shows the ent
 seen yet, so write them for learners, not developers. `pnpm check` fails unless the newest entry's version matches
 `package.json`.
 
+## 0.4.0 - 2026-12-11
+
+- New: katakana. Switch between Hiragana and Katakana above the grid to learn either one.
+- Review, Practice, Review all and flashcards cover every character you've learned, from both scripts.
+- Each writing prompt says which script to write, since か and カ share a sound.
+- Transfer codes now hold katakana too. Codes from older versions still import; update the app on every device
+  before moving progress between them.
+
 ## 0.3.0 - 2026-12-11
 
 - Fairer stroke checking: it adjusts to the size and position you write at, and circles slant, length and placement
