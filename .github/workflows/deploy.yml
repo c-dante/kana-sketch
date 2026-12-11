@@ -24,6 +24,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Version and changelog updated
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin ${{ github.base_ref }}
+          pnpm release-check origin/${{ github.base_ref }}
       - run: pnpm strokes
       - run: pnpm check
       - run: pnpm build

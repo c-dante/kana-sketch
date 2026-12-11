@@ -14,6 +14,7 @@
     "check": "node scripts/strokes.mjs --check && tsc --noEmit && vitest run",
     "build": "node scripts/strokes.mjs --check && tsc --noEmit && vite build",
     "preview": "vite preview",
+    "release-check": "node scripts/release-check.mjs",
     "test": "node scripts/strokes.mjs --check && vitest run"
   },
   "dependencies": {
