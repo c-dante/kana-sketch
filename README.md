@@ -43,8 +43,9 @@ Graders are interchangeable. Each one lives in `src/stroke/graders/` and impleme
   around a spot, and notes can come with an accepted stroke too, as feedback rather than a rejection.
 - `inspect` returns the grader's measurements and diagrams for the review page.
 
-To try a new grader, add it to `GRADERS` in `src/stroke/graders/index.ts`. The app uses `DEFAULT_GRADER`. Under
-`pnpm dev`, a picker under the pad switches graders, and the choice is remembered in the browser.
+To try a new grader, add it to `GRADERS` in `src/stroke/graders/index.ts`. New learners get `DEFAULT_GRADER`, and
+anyone can switch graders in Settings. Under `pnpm dev`, a picker under the pad switches too; both save the same
+setting.
 
 In `pnpm dev`, the drawing pad also has a **Save drawing** button that writes every stroke attempt, the verdict and
 grader that judged it, and the sampled reference strokes to `examples/`. Open `/grader.html` to see every grader's
@@ -60,8 +61,9 @@ Neither the endpoint nor `grader.html` is part of the production build.
 ## Releasing
 
 Bump `version` in `package.json` and add a matching entry at the top of [`CHANGELOG.md`](CHANGELOG.md), written for
-learners. `pnpm check` fails if the two don't match. The app shows its version and build commit on the home screen,
-and on the first load after an update it pops up every changelog entry the learner hasn't seen yet.
+learners. `pnpm check` fails if the two don't match. Every pull request must do this: CI runs `pnpm release-check`,
+which fails unless the version is newer than on the base branch. The app shows its version and build commit on the
+home screen, and on the first load after an update it pops up every changelog entry the learner hasn't seen yet.
 
 ## Deploying
 

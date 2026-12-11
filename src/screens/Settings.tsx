@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor } from "../data/kana";
 import { HANDS, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type TraceSpeed } from "../settings";
+import { DEFAULT_GRADER, GRADERS, graderById } from "../stroke/graders";
 
 const PREVIEW = kanaFor("あ");
 
@@ -62,6 +63,23 @@ export function Settings({ onExit }: { onExit: () => void }) {
           </button>
         ))}
       </div>
+
+      <h2 class="section-title">Stroke checking</h2>
+      <p class="hint">How each stroke you write is judged.</p>
+      <div class="actions" role="radiogroup" aria-label="Stroke checking">
+        {GRADERS.map((grader) => (
+          <button
+            role="radio"
+            aria-checked={settings.grader === grader.id}
+            class={settings.grader === grader.id ? "primary" : ""}
+            onClick={() => change({ ...settings, grader: grader.id })}
+          >
+            {grader.name}
+            {grader === DEFAULT_GRADER && " (recommended)"}
+          </button>
+        ))}
+      </div>
+      <p class="hint small">{graderById(settings.grader).about}</p>
     </section>
   );
 }
