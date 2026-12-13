@@ -10,7 +10,7 @@ pnpm install
 pnpm strokes
 ```
 
-The repository doesn't include stroke data. `pnpm strokes` downloads the 46 hiragana and 46 katakana from a pinned
+The repository doesn't include stroke data. `pnpm strokes` downloads the 71 hiragana and 71 katakana (46 each, plus 25 with diacritics) from a pinned
 [KanjiVG](https://kanjivg.tagaini.net) release and writes `src/data/strokes.json`, which git ignores. You only
 need to run it once. `dev`, `check` and `build` stop with a reminder if the file is missing.
 

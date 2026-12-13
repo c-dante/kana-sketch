@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Kana } from "../data/kana";
+import { diacriticsOf, type Kana } from "../data/kana";
 import { saveExample, type StrokeAttempt } from "../examples";
 import { emptyTally, type MistakeTally } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
@@ -150,8 +150,8 @@ function AnswerOutline({ kana }: { kana: Kana }) {
 }
 
 // The pad's state for strokes already drawn: each judged afresh, rejections counted as mistakes but kept as ink.
-function startingPoint(grader: Grader, ink: Point[][], references: Point[][]) {
-  const graded = regrade(grader, ink, references);
+function startingPoint(grader: Grader, ink: Point[][], kana: Kana) {
+  const graded = regrade(grader, ink, kana.strokes.map(samplePath), diacriticsOf(kana));
   const mistakes = emptyTally();
   for (const { judgement } of graded) if (!judgement.ok) mistakes[judgement.reason] += 1;
   const notes: Feedback[] = graded.flatMap(({ points, judgement }) =>
@@ -176,7 +176,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
   const drawingRef = useRef<Point[] | null>(null);
   const [chosenGrader, setGrader] = useState(activeGrader);
   const grader = fixedGrader ?? chosenGrader;
-  const [start] = useState(() => startingPoint(grader, initialInk, kana.strokes.map(samplePath)));
+  const [start] = useState(() => startingPoint(grader, initialInk, kana));
   const [inked, setInked] = useState<Point[][]>(start.inked);
   const [mistakes, setMistakes] = useState<MistakeTally>(start.mistakes);
   const [failsOnStroke, setFailsOnStroke] = useState(0);
@@ -262,7 +262,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (!drawn || drawn.length < MIN_POINTS) return repaint();
     if (finished) return setInked([...inked, drawn]);
 
-    const result = grader.judge({ drawn, accepted: inked, references });
+    const result = grader.judge({ drawn, accepted: inked, references, diacritics: diacriticsOf(kana) });
     attemptsRef.current.push(attemptFrom(grader, inked.length, drawn, result, policy.keepRejected));
     setJudgement(result);
     if (result.ok) return accept(drawn, result.notes, mistakes);

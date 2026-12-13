@@ -10,13 +10,16 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 ## 0.4.0 - 2026-12-12
 
 - New: katakana.
+- New: diacritics, like が and ぱ.
 - Review, Practice and flashcards cover both scripts.
-- Transfer codes include katakana. Update the app on every device before transferring.
+- Transfer codes cover every kana. Update the app on every device before transferring.
 - New: try each stroke checker on a practice pad in Settings.
 
 ### Details
 
 - Writing prompts name the script to write.
+- Short ticks, like in な, む and ふ, pass without their end flick.
+- A short stroke curved the wrong way gets a note instead of a retry.
 - Tracing plays the stroke order before showing the hint.
 - Long changelog entries are no longer cut off.
 

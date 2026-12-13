@@ -5,7 +5,7 @@ const dot = (x: number) => [{ x, y: 0 }];
 
 const example = (attempts: DrawingExample["attempts"]): DrawingExample => ({
   id: 1,
-  char: "x",
+  char: "あ",
   mode: "trace",
   note: "",
   savedAt: "",

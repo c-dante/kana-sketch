@@ -1,5 +1,5 @@
 import { ScriptTabs } from "../components/ScriptTabs";
-import { KANA_BY_SCRIPT, type Kana, type Script } from "../data/kana";
+import { hasMarks, KANA_BY_SCRIPT, type Kana, type Script } from "../data/kana";
 import type { Deck } from "../srs/leitner";
 import { APP_COMMIT, APP_VERSION } from "../version";
 import type { FlashcardMode } from "./Flashcards";
@@ -23,6 +23,11 @@ type Props = {
   onSettings: () => void;
   onChangelog: () => void;
 };
+
+const GRID_SECTIONS: { label: string; keep: (kana: Kana) => boolean }[] = [
+  { label: "progress", keep: (kana) => !hasMarks(kana) },
+  { label: "diacritics progress", keep: hasMarks },
+];
 
 // Dashboard: learn from the open script's page; review, practise and flashcards cover every learned character.
 export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onSettings, onChangelog }: Props) {
@@ -58,21 +63,23 @@ export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview
         </button>
       </div>
 
-      <div class="grid" aria-label={`${script} progress`}>
-        {KANA_BY_SCRIPT[script].map((k) => {
-          const box = deck[k.char]?.box;
-          return (
-            <button
-              class={`tile ${box ? `box-${box}` : "unlearned"}`}
-              onClick={() => onPick(k.char)}
-              title={box ? `Review ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
-            >
-              <span class="tile-char">{k.char}</span>
-              <span class="tile-romaji">{k.romaji}</span>
-            </button>
-          );
-        })}
-      </div>
+      {GRID_SECTIONS.map(({ label, keep }) => (
+        <div key={label} class="grid" aria-label={`${script} ${label}`}>
+          {KANA_BY_SCRIPT[script].filter(keep).map((k) => {
+            const box = deck[k.char]?.box;
+            return (
+              <button
+                class={`tile ${box ? `box-${box}` : "unlearned"}`}
+                onClick={() => onPick(k.char)}
+                title={box ? `Review ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
+              >
+                <span class="tile-char">{k.char}</span>
+                <span class="tile-romaji">{k.romaji}</span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
 
       <nav class="pad-tools">
         <button class="link" onClick={onStats}>
