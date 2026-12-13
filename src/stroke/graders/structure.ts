@@ -35,6 +35,7 @@ export const LIMITS = {
   join: { guide: 0.04, drawn: 0.05, foldBack: 0.5 },
   loopSize: 0.08,
   crossing: { nearEnd: 0.06, overshoot: 0.05 },
+  flick: { minDegrees: 90 },
 };
 
 const DETAIL_COUNT = 64;
@@ -60,6 +61,7 @@ type Measurement = {
   frame: Frame;
   expected: Point[];
   isDot: boolean;
+  isShort: boolean;
   forwardEnds: number;
   reversedEnds: number;
   shapeGap: number | null;
@@ -73,6 +75,7 @@ type Measurement = {
   join: { at: Point; gap: [Point, Point]; reference: number; drawn: number } | null;
   touches: Touch[];
   crossings: { stroke: number; drawn: Point[]; reference: Point[]; toward: { from: Point; to: Point } }[];
+  flick: "none" | "matched" | "left off";
 };
 
 // Centre a stroke and divide out its size, so only its shape is left.
@@ -219,16 +222,42 @@ function frameFor(input: StrokeInput, references: Point[][], current?: { drawn: 
   return fitFrame(pairs, LIMITS.scale);
 }
 
+// A short stroke that flicks round a sharp corner, as the ticks of な, む and ふ do, cut down to its longer side; null otherwise.
+function withoutFlick(reference: Point[]): Point[] | null {
+  if (pathLength(reference) >= LIMITS.minDetailLength) return null;
+  const points = resample(reference, DETAIL_COUNT);
+  const turns = localTurns(points, LIMITS.corner.span);
+  let corner = 1;
+  for (let k = 2; k < points.length - 1; k++) if (turns[k]! > turns[corner]!) corner = k;
+  if (turns[corner]! < LIMITS.flick.minDegrees) return null;
+  const [body, flick] = [points.slice(0, corner + 1), points.slice(corner)];
+  return resample(pathLength(body) >= pathLength(flick) ? body : flick);
+}
+
+const fitScore = (m: Measurement) => [shapeFits(m) ? 0 : 1, m.heading?.gap ?? m.shapeGap ?? 0] as const;
+
+// Judge against the guide, or against it without its end flick when that fits the drawing better: ticks often leave it off.
 function measure(input: StrokeInput): Measurement {
-  const index = input.accepted.length;
   expectedStroke(input);
-  const drawn = resample(input.drawn);
   const references = input.references.map((r) => resample(r));
+  const index = input.accepted.length;
+  const full = measureAgainst(input, references, "none");
+  const flickless = withoutFlick(references[index]!);
+  if (!flickless) return full;
+  const trimmed = measureAgainst(input, references.map((r, i) => (i === index ? flickless : r)), "left off");
+  const [a, b] = [fitScore(trimmed), fitScore(full)];
+  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? trimmed : { ...full, flick: "matched" };
+}
+
+function measureAgainst(input: StrokeInput, references: Point[][], flick: Measurement["flick"]): Measurement {
+  const index = input.accepted.length;
+  const drawn = resample(input.drawn);
   const frame = frameFor(input, references, { drawn, target: index });
   const expected = applyFrame(frame, references[index]!);
   const size = UNITS * frame.scale;
-  const isDot = pathLength(references[index]!) < LIMITS.minShapeLength;
-  const curvy = pathLength(references[index]!) >= LIMITS.minCurveLength;
+  const original = pathLength(resample(input.references[index]!));
+  const isDot = original < LIMITS.minShapeLength;
+  const curvy = original >= LIMITS.minCurveLength;
   const heading = curvy ? headingGap(drawn, expected) : null;
   const [start, end] = [drawn[0]!, drawn.at(-1)!];
   const [refStart, refEnd] = [expected[0]!, expected.at(-1)!];
@@ -236,17 +265,17 @@ function measure(input: StrokeInput): Measurement {
     frame,
     expected,
     isDot,
+    isShort: original < LIMITS.minDetailLength,
     forwardEnds: distance(start, refStart) + distance(end, refEnd),
     reversedEnds: distance(start, refEnd) + distance(end, refStart),
     shapeGap: isDot ? null : shapeGap(heading ? rotate(drawn, -heading.tilt) : drawn, expected),
     heading,
     placement: distance(centroid(drawn), centroid(expected)) / size,
-    lengthRatio:
-      index === 0 || pathLength(references[index]!) < LIMITS.minDetailLength ? null : pathLength(drawn) / pathLength(expected),
-    slant: heading && pathLength(references[index]!) >= LIMITS.minDetailLength ? heading.tilt : null,
+    lengthRatio: index === 0 || original < LIMITS.minDetailLength ? null : pathLength(drawn) / pathLength(expected),
+    slant: heading && original >= LIMITS.minDetailLength ? heading.tilt : null,
     loops: isDot ? null : { drawn: loopsIn(drawn, size), reference: loopsIn(expected, size) },
     reach: isDot ? null : reach(drawn, expected),
-    corners: pathLength(references[index]!) >= LIMITS.minDetailLength ? corners(input.drawn, expected) : null,
+    corners: original >= LIMITS.minDetailLength ? corners(input.drawn, expected) : null,
     join: isDot ? null : join(input.drawn, expected, size),
     touches: touches(
       drawn,
@@ -261,6 +290,7 @@ function measure(input: StrokeInput): Measurement {
       reference: crossingsBetween(expected, applyFrame(frame, references[stroke]!), size),
       toward: towardCrossing(drawn, resample(points), size),
     })),
+    flick,
   };
 }
 
@@ -283,7 +313,7 @@ const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= LIM
 
 const headingFits = (m: Measurement) => m.heading === null || m.heading.gap <= LIMITS.headingGapDegrees;
 
-const shapeFits = (m: Measurement) => outlineFits(m) && headingFits(m);
+const shapeFits = (m: Measurement) => outlineFits(m) && (headingFits(m) || m.isShort);
 
 const spot = (at: Point): Mark => ({ kind: "spot", at });
 
@@ -343,6 +373,8 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
     notes.push({ message: "Turn a sharper corner here.", mark: spot(m.corners.rounded.at) });
   if (m.join && opensUp(m))
     notes.push({ message: "Close this up; the stroke should meet itself here.", mark: arrow(...m.join.gap) });
+  if (m.isShort && !headingFits(m))
+    notes.push({ message: "Curve this the way the guide does around the circle.", mark: spot(worstSpot(drawn, m.expected)) });
   for (const t of gaps(m))
     notes.push({
       message: touchMessage(t),
@@ -465,7 +497,15 @@ function checks(m: Measurement): Check[] {
       about:
         "Average difference in which way the two strokes head at matching points along their length, after taking " +
         "out your stroke's overall tilt (that's Slant). This is what " +
-        `tells ね from れ or る from ろ. Skipped for strokes under ${LIMITS.minCurveLength} units, where it's noise.`,
+        `tells ね from れ or る from ろ. Skipped for strokes under ${LIMITS.minCurveLength} units, where it's noise, ` +
+        `and only a note under ${LIMITS.minDetailLength}, like the ticks of か and な.`,
+    },
+    {
+      label: "End flick",
+      value: m.flick,
+      limit: "optional",
+      passed: true,
+      about: `Short strokes whose guide flicks round a sharp corner (the ticks of な, む and ふ) are also judged on their longer side alone, and whichever fits better counts. Only for strokes under ${LIMITS.minDetailLength} units.`,
     },
     {
       label: "Placement",

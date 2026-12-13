@@ -6,7 +6,7 @@ import { GRADERS } from "./graders";
 const EXAMPLES_DIR = new URL("../../examples/", import.meta.url);
 
 const KNOWN_MISSES: Record<string, Set<string>> = {
-  alignment: new Set(["2026-11-22T07-03-33-631Z-え.json#1", "2026-11-28T21-12-01-675Z-か.json#2"]),
+  alignment: new Set(["2026-11-22T07-03-33-631Z-え.json#1"]),
   structure: new Set(["2026-11-28T21-12-34-853Z-き.json#3"]),
 };
 

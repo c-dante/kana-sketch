@@ -67,6 +67,14 @@ describe("structure grader", () => {
     expect(verdict.notes.map((n) => n.message)).toContain("Tilt this a little anticlockwise to match the guide.");
   });
 
+  it("lets a tick leave off its flick, or be written as just the flick when that's its longer side, but not as the short side", () => {
+    const hooked = [...line({ x: 40, y: 40 }, { x: 62, y: 56 }), ...line({ x: 62, y: 56 }, { x: 55, y: 58 }, 5).slice(1)];
+    expect(judge(line({ x: 40, y: 40 }, { x: 62, y: 56 }, 4), [], [hooked]).ok).toBe(true);
+    expect(judge(line({ x: 62, y: 56 }, { x: 52, y: 59 }, 4), [], [hooked]).ok).toBe(false);
+    const checkMark = [...line({ x: 40, y: 40 }, { x: 42, y: 50 }, 5), ...line({ x: 42, y: 50 }, { x: 62, y: 40 }).slice(1)];
+    expect(judge(line({ x: 42, y: 50 }, { x: 62, y: 40 }, 4), [], [checkMark]).ok).toBe(true);
+  });
+
   it("flags a stroke drawn backwards", () => {
     expect(judge([...horizontal].reverse(), [], cross)).toMatchObject({ ok: false, reason: "direction" });
   });
