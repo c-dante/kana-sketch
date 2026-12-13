@@ -16,7 +16,7 @@ export function Changelog({ onExit }: { onExit: () => void }) {
       </p>
       <div class="releases">
         {RELEASES.map((release) => (
-          <ReleaseNotes key={release.version} release={release} />
+          <ReleaseNotes key={release.version} release={release} detailed />
         ))}
       </div>
     </section>

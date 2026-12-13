@@ -4,10 +4,11 @@ import type { Kana } from "../data/kana";
 import { saveExample, type StrokeAttempt } from "../examples";
 import { emptyTally, type MistakeTally } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
-import type { Judgement, Note } from "../stroke/grader";
+import type { Grader, Judgement, Note } from "../stroke/grader";
 import { activeGrader, loadSettings, saveSettings } from "../settings";
 import { GRADERS, graderById } from "../stroke/graders";
 import { applyFix, markPath } from "../stroke/marks";
+import { regrade } from "../stroke/regrade";
 import { samplePath } from "../stroke/sample";
 import { ReplayButton, StrokeAnimation } from "./StrokeDemo";
 
@@ -27,7 +28,17 @@ const COLORS = {
   ghost: "rgba(232, 140, 50, 0.4)",
 };
 
-type Feedback = { note: Note; stroke: Point[] };
+// rejected marks a note from a stroke that failed but was kept, as when a sketch is regraded.
+type Feedback = { note: Note; stroke: Point[]; rejected?: boolean };
+
+// What a rejected stroke does. retry: it's wiped and drawn again, as in lessons and reviews. keep: it stays, marked,
+// strokes past the character's count are kept ungraded, and the pad can be cleared after finishing.
+export type MistakePolicy = "retry" | "keep";
+
+const POLICIES: Record<MistakePolicy, { keepRejected: boolean; lockWhenFinished: boolean }> = {
+  retry: { keepRejected: false, lockWhenFinished: true },
+  keep: { keepRejected: true, lockWhenFinished: false },
+};
 
 type View = {
   inked: Point[][];
@@ -43,6 +54,12 @@ type Props = {
   guide: boolean;
   revealed?: boolean;
   onDone: (mistakes: MistakeTally, notes: Note[]) => void;
+  // Grade with this grader instead of the learner's setting, as the Settings demo does.
+  grader?: Grader;
+  mistakes?: MistakePolicy;
+  // Strokes to start with, judged afresh by this pad's grader and kept even when rejected.
+  initialInk?: Point[][];
+  onInk?: (strokes: Point[][]) => void;
   children?: ComponentChildren;
 };
 
@@ -59,7 +76,7 @@ function shownFeedback(view: View): { items: Feedback[]; rejection: boolean } {
     const stroke = view.rejected;
     return { items: view.judgement.notes.map((note) => ({ note, stroke })), rejection: true };
   }
-  return { items: view.finished ? view.notes : [], rejection: false };
+  return { items: view.finished ? view.notes : view.notes.filter((f) => f.rejected), rejection: false };
 }
 
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -103,9 +120,12 @@ function paint(canvas: HTMLCanvasElement, kana: Kana, view: View, drawing: Point
   ctx.lineWidth = INK_WIDTH * 0.7;
   for (const { note, stroke } of items)
     if (note.fix) strokePolyline(ctx, applyFix(stroke, note.fix, fixAmount(now)), COLORS.ghost);
-  ctx.strokeStyle = rejection ? COLORS.markRejected : COLORS.markNote;
   ctx.lineWidth = 1.2;
-  for (const { note } of items) if (note.mark) ctx.stroke(new Path2D(markPath(note.mark)));
+  for (const { note, rejected } of items) {
+    if (!note.mark) continue;
+    ctx.strokeStyle = rejection || rejected ? COLORS.markRejected : COLORS.markNote;
+    ctx.stroke(new Path2D(markPath(note.mark)));
+  }
 }
 
 // A rejection speaks up at once; notes on accepted strokes wait until the character is done.
@@ -129,26 +149,51 @@ function AnswerOutline({ kana }: { kana: Kana }) {
   );
 }
 
+// The pad's state for strokes already drawn: each judged afresh, rejections counted as mistakes but kept as ink.
+function startingPoint(grader: Grader, ink: Point[][], references: Point[][]) {
+  const graded = regrade(grader, ink, references);
+  const mistakes = emptyTally();
+  for (const { judgement } of graded) if (!judgement.ok) mistakes[judgement.reason] += 1;
+  const notes: Feedback[] = graded.flatMap(({ points, judgement }) =>
+    judgement.notes.map((note) => ({ note, stroke: points, rejected: !judgement.ok })),
+  );
+  const attempts = graded.map(({ points, judgement }, i) => attemptFrom(grader, i, points, judgement, true));
+  return { inked: ink, mistakes, notes, attempts };
+}
+
+// The record of one stroke for Save drawing; a rejected stroke left in place is marked kept so it replays in place.
+function attemptFrom(grader: Grader, index: number, points: Point[], judgement: Judgement, keptIfRejected: boolean): StrokeAttempt {
+  const attempt: StrokeAttempt = { expectedStroke: index, verdict: judgement.ok ? "ok" : judgement.reason, grader: grader.id, points };
+  if (!judgement.ok && keptIfRejected) attempt.kept = true;
+  return attempt;
+}
+
 // Canvas the learner draws on; each stroke is graded in order, with an optional animated guide underneath
 // and, once revealed, the stroke animation played over the learner's ink.
-export function DrawPad({ kana, guide, revealed = false, onDone, children }: Props) {
+export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGrader, mistakes: mistakePolicy = "retry", initialInk = [], onInk, children }: Props) {
+  const policy = POLICIES[mistakePolicy];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef<Point[] | null>(null);
-  const [inked, setInked] = useState<Point[][]>([]);
-  const [mistakes, setMistakes] = useState<MistakeTally>(emptyTally);
+  const [chosenGrader, setGrader] = useState(activeGrader);
+  const grader = fixedGrader ?? chosenGrader;
+  const [start] = useState(() => startingPoint(grader, initialInk, kana.strokes.map(samplePath)));
+  const [inked, setInked] = useState<Point[][]>(start.inked);
+  const [mistakes, setMistakes] = useState<MistakeTally>(start.mistakes);
   const [failsOnStroke, setFailsOnStroke] = useState(0);
   const [rejected, setRejected] = useState<Point[] | null>(null);
   const [judgement, setJudgement] = useState<Judgement | null>(null);
-  const [notes, setNotes] = useState<Feedback[]>([]);
-  const [grader, setGrader] = useState(activeGrader);
+  const [notes, setNotes] = useState<Feedback[]>(start.notes);
   const [demoRun, setDemoRun] = useState(0);
+  // The next-stroke hint waits for the stroke-order animation, so it doesn't cover the stroke being animated.
+  const [guidePlayed, setGuidePlayed] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
-  const attemptsRef = useRef<StrokeAttempt[]>([]);
+  const attemptsRef = useRef<StrokeAttempt[]>(start.attempts);
 
   const references = useMemo(() => kana.strokes.map(samplePath), [kana]);
-  const finished = inked.length === kana.strokes.length;
-  const locked = finished || revealed;
-  const view: View = { inked, rejected, judgement, notes, finished, showHint: !locked && (guide || failsOnStroke >= FAILS_BEFORE_HINT) };
+  const finished = inked.length >= kana.strokes.length;
+  const locked = (finished && policy.lockWhenFinished) || revealed;
+  const guideShown = guide && guidePlayed;
+  const view: View = { inked, rejected, judgement, notes, finished, showHint: !locked && (guideShown || failsOnStroke >= FAILS_BEFORE_HINT) };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -172,6 +217,12 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
   }, []);
 
   useEffect(repaint, [inked, rejected, judgement, notes, view.showHint, kana]);
+
+  useEffect(() => onInk?.(inked), [inked]);
+
+  useEffect(() => {
+    if (start.inked.length === kana.strokes.length) onDone(start.mistakes, start.notes.map((f) => f.note));
+  }, []);
 
   const animating = shownFeedback(view).items.some((f) => f.note.fix);
   useEffect(() => {
@@ -209,24 +260,22 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
     const drawn = drawingRef.current;
     drawingRef.current = null;
     if (!drawn || drawn.length < MIN_POINTS) return repaint();
+    if (finished) return setInked([...inked, drawn]);
 
     const result = grader.judge({ drawn, accepted: inked, references });
-    attemptsRef.current.push({
-      expectedStroke: inked.length,
-      verdict: result.ok ? "ok" : result.reason,
-      grader: grader.id,
-      points: drawn,
-    });
+    attemptsRef.current.push(attemptFrom(grader, inked.length, drawn, result, policy.keepRejected));
     setJudgement(result);
     if (result.ok) return accept(drawn, result.notes, mistakes);
-    setMistakes({ ...mistakes, [result.reason]: mistakes[result.reason] + 1 });
+    const tally = { ...mistakes, [result.reason]: mistakes[result.reason] + 1 };
+    setMistakes(tally);
+    if (policy.keepRejected) return accept(drawn, result.notes, tally, true);
     setFailsOnStroke(failsOnStroke + 1);
     setRejected(drawn);
   };
 
-  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally) => {
+  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally, failed = false) => {
     const nowInked = [...inked, drawn];
-    const nowNotes = [...notes, ...strokeNotes.map((note) => ({ note, stroke: drawn }))];
+    const nowNotes = [...notes, ...strokeNotes.map((note) => ({ note, stroke: drawn, rejected: failed }))];
     setInked(nowInked);
     setNotes(nowNotes);
     setFailsOnStroke(0);
@@ -245,8 +294,10 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
     accept(rejected, [], tally);
   };
 
+  // Clearing keeps the mistakes already made, unless mistakes are kept on the pad, where clearing starts over.
   const clear = () => {
     attemptsRef.current = [];
+    if (policy.keepRejected) setMistakes(emptyTally());
     setInked([]);
     setRejected(null);
     setFailsOnStroke(0);
@@ -277,7 +328,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
   return (
     <div class="pad">
       <div class="pad-surface">
-        {guide && <StrokeAnimation key={demoRun} kana={kana} class="pad-guide" />}
+        {guide && <StrokeAnimation key={demoRun} kana={kana} class="pad-guide" onFinished={() => setGuidePlayed(true)} />}
         {finished && !revealed && <AnswerOutline kana={kana} />}
         <canvas
           ref={canvasRef}
@@ -308,11 +359,18 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
       {children}
       <div class="pad-tools">
         {!revealed && (
-          <button class="link" onClick={clear} disabled={finished}>
+          <button class="link" onClick={clear} disabled={locked}>
             Clear
           </button>
         )}
-        {(guide || revealed) && <ReplayButton onClick={() => setDemoRun(demoRun + 1)} />}
+        {(guide || revealed) && (
+          <ReplayButton
+            onClick={() => {
+              setGuidePlayed(false);
+              setDemoRun(demoRun + 1);
+            }}
+          />
+        )}
         {import.meta.env.DEV && (
           <button class="link" onClick={save}>
             Save drawing
@@ -323,7 +381,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, children }: Pro
             Examples
           </a>
         )}
-        {import.meta.env.DEV && GRADERS.length > 1 && (
+        {import.meta.env.DEV && !fixedGrader && GRADERS.length > 1 && (
           <select
             class="grader-pick"
             value={grader.id}

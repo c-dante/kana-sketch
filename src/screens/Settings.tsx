@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { GraderDemo } from "../components/GraderDemo";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor } from "../data/kana";
 import { HANDS, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type TraceSpeed } from "../settings";
@@ -65,7 +66,7 @@ export function Settings({ onExit }: { onExit: () => void }) {
       </div>
 
       <h2 class="section-title">Stroke checking</h2>
-      <p class="hint">How each stroke you write is judged.</p>
+      <p class="hint">How each stroke you write is judged. Pick one and trace below to feel the difference.</p>
       <div class="actions" role="radiogroup" aria-label="Stroke checking">
         {GRADERS.map((grader) => (
           <button
@@ -79,7 +80,7 @@ export function Settings({ onExit }: { onExit: () => void }) {
           </button>
         ))}
       </div>
-      <p class="hint small">{graderById(settings.grader).about}</p>
+      <GraderDemo grader={graderById(settings.grader)} />
     </section>
   );
 }
