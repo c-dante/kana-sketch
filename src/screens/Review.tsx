@@ -4,7 +4,7 @@ import { SpeakButton } from "../components/SpeakButton";
 import { kanaFor, type Kana } from "../data/kana";
 import { totalMistakes, type MistakeTally } from "../stats/stats";
 
-const PASS_MAX_MISTAKES = 1;
+export const PASS_MAX_MISTAKES = 1;
 
 type Result = { remembered: boolean; mistakes: number; relearning: boolean; extra: boolean };
 

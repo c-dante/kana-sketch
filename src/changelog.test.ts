@@ -5,9 +5,10 @@ import { compareVersions, parseChangelog, whatsNew, type Release } from "./chang
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const releases: Release[] = [
-  { version: "0.10.0", date: "2027-01-02", changes: ["c"] },
-  { version: "0.2.0", date: "2026-12-05", changes: ["b"] },
-  { version: "0.1.0", date: "2026-11-29", changes: ["a"] },
+  { version: "0.10.0", date: "2027-01-02", changes: ["c"], details: [] },
+  { version: "0.2.1", date: "2026-12-07", changes: [], details: ["patch"] },
+  { version: "0.2.0", date: "2026-12-05", changes: ["b"], details: [] },
+  { version: "0.1.0", date: "2026-11-29", changes: ["a"], details: [] },
 ];
 
 describe("changelog", () => {
@@ -16,24 +17,32 @@ describe("changelog", () => {
     expect(parseChangelog(read("../CHANGELOG.md")).at(0)?.version).toBe(version);
   });
 
-  it("lists releases newest first, each with at least one change", () => {
+  it("lists releases newest first, each with at least one change or detail", () => {
     const parsed = parseChangelog(read("../CHANGELOG.md"));
     for (const [i, release] of parsed.entries()) {
-      expect(release.changes.length).toBeGreaterThan(0);
+      expect(release.changes.length + release.details.length).toBeGreaterThan(0);
       if (i > 0) expect(compareVersions(release.version, parsed[i - 1]!.version)).toBeLessThan(0);
     }
   });
 
-  it("parses headings and bullets, ignoring the intro", () => {
-    const md = "# Changelog\n\nIntro text.\n- not a change\n\n## 1.2.3 - 2026-12-05\n\n- One\n- Two\n\n## 1.2.2 - 2026-12-01\n- Zero\n";
+  it("parses headings, highlights and details, ignoring the intro", () => {
+    const md =
+      "# Changelog\n\nIntro text.\n- not a change\n\n## 1.2.3 - 2026-12-05\n\n- One\n- Two\n\n### Details\n\n- Tweak\n\n" +
+      "## 1.2.2 - 2026-12-01\n- Zero\n";
     expect(parseChangelog(md)).toEqual([
-      { version: "1.2.3", date: "2026-12-05", changes: ["One", "Two"] },
-      { version: "1.2.2", date: "2026-12-01", changes: ["Zero"] },
+      { version: "1.2.3", date: "2026-12-05", changes: ["One", "Two"], details: ["Tweak"] },
+      { version: "1.2.2", date: "2026-12-01", changes: ["Zero"], details: [] },
     ]);
   });
 
-  it("rejects a malformed release heading with its line number", () => {
+  it("joins a bullet wrapped onto indented lines", () => {
+    const md = "## 1.0.0 - 2026-12-05\n\n- A long change that\n  wraps onto\n  two more lines.\n- Next\n";
+    expect(parseChangelog(md)[0]!.changes).toEqual(["A long change that wraps onto two more lines.", "Next"]);
+  });
+
+  it("rejects a malformed release heading or an unknown section with its line number", () => {
     expect(() => parseChangelog("# C\n## v1.2 (December)\n")).toThrow(/line 2/);
+    expect(() => parseChangelog("## 1.0.0 - 2026-12-05\n### Fixes\n")).toThrow(/line 2.*### Details/);
   });
 
   it("compares versions numerically, not as text", () => {
@@ -50,8 +59,13 @@ describe("changelog", () => {
     expect(whatsNew(releases, null, true).map((r) => r.version)).toEqual(["0.10.0"]);
   });
 
-  it("shows every release since the last one seen, and nothing once up to date", () => {
+  it("shows every release with highlights since the last one seen, and nothing once up to date", () => {
     expect(whatsNew(releases, "0.1.0", true).map((r) => r.version)).toEqual(["0.10.0", "0.2.0"]);
     expect(whatsNew(releases, "0.10.0", true)).toEqual([]);
+  });
+
+  it("doesn't pop up for a release with only details", () => {
+    expect(whatsNew(releases, "0.2.0", true).map((r) => r.version)).toEqual(["0.10.0"]);
+    expect(whatsNew(releases.slice(1), "0.2.0", true)).toEqual([]);
   });
 });

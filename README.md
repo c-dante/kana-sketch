@@ -1,6 +1,6 @@
 # Kana Sketch
 
-Learn to write hiragana by drawing it. Each character is introduced with its sound and an animated stroke
+Learn to write hiragana and katakana by drawing them. Each character is introduced with its sound and an animated stroke
 guide, traced, then written from memory, and then folded into spaced-repetition review.
 
 ## Setup
@@ -10,7 +10,7 @@ pnpm install
 pnpm strokes
 ```
 
-The repository doesn't include stroke data. `pnpm strokes` downloads the 46 hiragana from a pinned
+The repository doesn't include stroke data. `pnpm strokes` downloads the 71 hiragana and 71 katakana (46 each, plus 25 with diacritics) from a pinned
 [KanjiVG](https://kanjivg.tagaini.net) release and writes `src/data/strokes.json`, which git ignores. You only
 need to run it once. `dev`, `check` and `build` stop with a reminder if the file is missing.
 
@@ -22,7 +22,7 @@ need to run it once. `dev`, `check` and `build` stop with a reminder if the file
 | `pnpm strokes <dir>` | A folder of KanjiVG-style SVGs named by codepoint, e.g. `03042.svg` for あ. Stroke paths need ids ending `-s1`, `-s2`, … |
 | `pnpm strokes <file.json>` | A ready-made file: `{"あ": ["<path d>", …], …}`, with strokes in drawing order, on a 109×109 grid |
 
-Every kana in `src/data/gojuon.json` needs at least one stroke. If any are missing, the command names them and
+Every kana in `src/data/hiragana.json` and `src/data/katakana.json` needs at least one stroke. If any are missing, the command names them and
 leaves the existing file unchanged.
 
 ## Commands
@@ -63,7 +63,9 @@ Neither the endpoint nor `grader.html` is part of the production build.
 Bump `version` in `package.json` and add a matching entry at the top of [`CHANGELOG.md`](CHANGELOG.md), written for
 learners. `pnpm check` fails if the two don't match. Every pull request must do this: CI runs `pnpm release-check`,
 which fails unless the version is newer than on the base branch. The app shows its version and build commit on the
-home screen, and on the first load after an update it pops up every changelog entry the learner hasn't seen yet.
+home screen, and on the first load after an update it pops up the new features and major fixes the learner hasn't
+seen yet. Put adjustments and small fixes under a `### Details` heading in the release; they show only on the
+changelog screen.
 
 ## Deploying
 

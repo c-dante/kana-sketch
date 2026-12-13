@@ -1,3 +1,4 @@
+import { diacriticsOf, kanaFor } from "./data/kana";
 import type { Point } from "./stroke/geometry";
 import type { MistakeReason, StrokeInput } from "./stroke/grader";
 
@@ -14,6 +15,8 @@ export type StrokeAttempt = {
   points: Point[];
   label?: AttemptLabel;
   overruled?: boolean;
+  // Rejected but left in place, as the Settings demo pad does, so later strokes were judged with it there.
+  kept?: boolean;
 };
 
 export type SavedExample = { file: string; example: DrawingExample };
@@ -75,14 +78,15 @@ export async function saveExample(example: Omit<DrawingExample, "savedAt" | "id"
   return file;
 }
 
-// Each saved attempt as a grader would have seen it: the strokes accepted (or overruled into place) before it.
+// Each saved attempt as a grader would have seen it: the strokes accepted, overruled or kept in place before it.
 export function replayAttempts(example: DrawingExample): { attempt: StrokeAttempt; input: StrokeInput }[] {
   const accepted: Point[][] = [];
+  const diacritics = diacriticsOf(kanaFor(example.char));
   return example.attempts.map((attempt) => {
     if (accepted.length !== attempt.expectedStroke)
       throw new Error(`Attempt at stroke ${attempt.expectedStroke + 1} follows ${accepted.length} accepted strokes; the example is out of order`);
-    const input = { drawn: attempt.points, accepted: [...accepted], references: example.references };
-    if (attempt.verdict === "ok" || attempt.overruled) accepted.push(attempt.points);
+    const input = { drawn: attempt.points, accepted: [...accepted], references: example.references, diacritics };
+    if (attempt.verdict === "ok" || attempt.overruled || attempt.kept) accepted.push(attempt.points);
     return { attempt, input };
   });
 }

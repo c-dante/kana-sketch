@@ -1,14 +1,32 @@
 # Changelog
 
-What changed in each release of Kana Sketch, newest first. The app shows the entries a returning learner hasn't
-seen yet, so write them for learners, not developers. `pnpm check` fails unless the newest entry's version matches
-`package.json`.
+What changed in each release of Kana Sketch, newest first. Write for learners, not developers, and just name each
+feature or change. `pnpm check` fails unless the newest entry's version matches `package.json`.
+
+- **Top-level bullets** are new features and major fixes. The app pops them up for returning learners.
+- **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
+  changelog screen. A release with only details doesn't pop up.
+
+## 0.4.0 - 2026-12-12
+
+- New: katakana.
+- New: diacritics, like が and ぱ.
+- Review, Practice and flashcards cover both scripts.
+- Transfer codes cover every kana. Update the app on every device before transferring.
+- New: try each stroke checker on a practice pad in Settings.
+
+### Details
+
+- Writing prompts name the script to write.
+- Short ticks, like in な, む and ふ, pass without their end flick.
+- A short stroke curved the wrong way gets a note instead of a retry.
+- Tracing plays the stroke order before showing the hint.
+- Long changelog entries are no longer cut off.
 
 ## 0.3.0 - 2026-12-11
 
-- Fairer stroke checking: it adjusts to the size and position you write at, and circles slant, length and placement
-  slips as tips instead of failing the stroke.
-- New: choose how strokes are checked in Settings, if you prefer the stricter original checker.
+- Fairer stroke checking.
+- New: choose the stroke checker in Settings.
 
 ## 0.2.0 - 2026-12-05
 

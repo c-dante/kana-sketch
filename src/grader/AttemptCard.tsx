@@ -98,6 +98,7 @@ export function AttemptCard({ name, kana, attempt, input, onLabel }: Props) {
           saved: {attempt.verdict}
           {attempt.grader && ` (${attempt.grader})`}
           {attempt.overruled && " · you said it was right"}
+          {attempt.kept && " · left in place on the demo pad"}
         </span>
       </header>
       <div class="actions">

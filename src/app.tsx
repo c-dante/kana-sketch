@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { LESSON_ORDER, kanaFor } from "./data/kana";
+import { kanaFor, lessonOrder, type Script } from "./data/kana";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
@@ -53,6 +53,7 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [unseen, setUnseen] = useState(() => unseenReleases(profile));
+  const [script, setScript] = useState<Script>("hiragana");
 
   const popup = unseen.length > 0 && (
     <WhatsNew
@@ -74,7 +75,7 @@ export function App() {
 
   const { deck } = profile;
   const due = dueChars(deck, Date.now());
-  const nextChar = nextUnlearned(LESSON_ORDER, deck);
+  const nextChar = nextUnlearned(lessonOrder(script), deck);
   const next = nextChar ? kanaFor(nextChar) : undefined;
   const goHome = () => setScreen(HOME);
   const learnNext = () => nextChar && setScreen({ name: "lesson", char: nextChar });
@@ -93,6 +94,8 @@ export function App() {
         return (
           <Home
             deck={deck}
+            script={script}
+            onScript={setScript}
             next={next}
             dueCount={due.length}
             onLearn={learnNext}

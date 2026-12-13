@@ -4,7 +4,7 @@ import { speak, useJapaneseVoice } from "../speech";
 
 type Props = { kana: Kana; playKey?: number };
 
-// Romaji prompt that pronounces the kana, auto-playing whenever the kana or playKey changes.
+// Romaji and script prompt that pronounces the kana, auto-playing whenever the kana or playKey changes.
 export function SpeakButton({ kana, playKey = 0 }: Props) {
   const voice = useJapaneseVoice();
 
@@ -24,6 +24,7 @@ export function SpeakButton({ kana, playKey = 0 }: Props) {
       >
         {kana.romaji} <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
       </button>
+      <span class="hint small">in {kana.script}</span>
       {muted && <p class="hint small">No Japanese voice found in this browser, so audio is off.</p>}
     </div>
   );

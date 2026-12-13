@@ -1,10 +1,11 @@
+import { withDiacritics } from "../diacritics";
 import type { Grader } from "../grader";
 import { alignmentGrader } from "./alignment";
 import { structureGrader } from "./structure";
 
-export const GRADERS: Grader[] = [alignmentGrader, structureGrader];
+export const GRADERS: Grader[] = [alignmentGrader, structureGrader].map(withDiacritics);
 
-export const DEFAULT_GRADER = structureGrader;
+export const DEFAULT_GRADER = graderById(structureGrader.id);
 
 // Look up a grader by id, failing with the ids that exist.
 export function graderById(id: string): Grader {

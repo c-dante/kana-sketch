@@ -1,4 +1,4 @@
-import { HIRAGANA } from "../data/kana";
+import { ALL_KANA } from "../data/kana";
 import type { Profile } from "../profile/profile";
 import { MISTAKE_REASONS, type CharStats } from "../stats/stats";
 
@@ -25,7 +25,7 @@ function commonestMistake(stats: CharStats): string {
 // Per-character table of practice history, in lesson order.
 export function Stats({ profile, onExit }: { profile: Profile; onExit: () => void }) {
   const now = Date.now();
-  const rows = HIRAGANA.filter((k) => profile.deck[k.char] || profile.stats[k.char]);
+  const rows = ALL_KANA.filter((k) => profile.deck[k.char] || profile.stats[k.char]);
 
   return (
     <section class="screen">

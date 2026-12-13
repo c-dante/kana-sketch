@@ -15,7 +15,10 @@ export type Note = { message: string; mark?: Mark; fix?: Fix };
 
 export type Judgement = { ok: true; notes: Note[] } | { ok: false; reason: MistakeReason; notes: [Note, ...Note[]] };
 
-export type StrokeInput = { drawn: Point[]; accepted: Point[][]; references: Point[][] };
+// The ゛ or ゜ strokes at the end of a character, from stroke index `first` on.
+export type Diacritics = { kind: "dakuten" | "handakuten"; first: number };
+
+export type StrokeInput = { drawn: Point[]; accepted: Point[][]; references: Point[][]; diacritics?: Diacritics };
 
 export type Check = { label: string; value: string; limit: string; passed: boolean; about: string };
 
