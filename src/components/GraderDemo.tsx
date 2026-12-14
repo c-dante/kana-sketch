@@ -39,7 +39,7 @@ export function GraderDemo({ grader }: { grader: Grader }) {
   };
 
   return (
-    <div class="grader-demo">
+    <div class="grader-demo" data-script={script}>
       <Tabs options={SCRIPTS} labels={SCRIPT_LABELS} value={script} onChange={chooseScript} label="Demo script" />
       <DrawPad
         key={pad}

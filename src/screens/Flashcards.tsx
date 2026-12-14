@@ -6,10 +6,9 @@ import { kanaFor, type Kana } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { speak } from "../speech";
 
-export type FlashcardMode = "read" | "listen";
+type FlashcardMode = "read" | "listen";
 
 type ModeSpec = {
-  title: string;
   question: string;
   prompt: (kana: Kana, card: number) => ComponentChildren;
   label: (kana: Kana) => string;
@@ -18,7 +17,6 @@ type ModeSpec = {
 
 const MODES: Record<FlashcardMode, ModeSpec> = {
   read: {
-    title: "Read it",
     question: "Which sound is this?",
     prompt: (kana, card) => (
       <div class="pad-surface">
@@ -29,7 +27,6 @@ const MODES: Record<FlashcardMode, ModeSpec> = {
     optionClass: "choice-romaji",
   },
   listen: {
-    title: "Hear it",
     question: "Which character is this?",
     prompt: (kana, card) => <SpeakButton kana={kana} playKey={card} />,
     label: (kana) => kana.char,
@@ -38,26 +35,25 @@ const MODES: Record<FlashcardMode, ModeSpec> = {
 };
 
 type Props = {
-  mode: FlashcardMode;
   initialQueue: string[];
   learned: string[];
   onExit: () => void;
 };
 
-// Multiple-choice recognition drill; a missed card goes back to the end of the queue. Doesn't touch the schedule.
-export function Flashcards({ mode, initialQueue, learned, onExit }: Props) {
+// Multiple-choice recognition drill mixing read and heard cards; a missed card goes back to the end of the queue. Doesn't touch the schedule.
+export function Flashcards({ initialQueue, learned, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
   const [card, setCard] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const current = queue[0];
   const choices = useMemo(() => (current ? pickChoices(current, learned) : []), [current, card]);
-  const spec = MODES[mode];
+  const spec = MODES[useMemo<FlashcardMode>(() => (Math.random() < 0.5 ? "read" : "listen"), [card])];
 
   if (!current) {
     return (
       <section class="screen">
         <div class="big-char">✓</div>
-        <p class="hint">{spec.title} complete.</p>
+        <p class="hint">Flash cards complete.</p>
         <div class="actions">
           <button class="primary" onClick={onExit}>
             Home
@@ -90,18 +86,18 @@ export function Flashcards({ mode, initialQueue, learned, onExit }: Props) {
   };
 
   return (
-    <section class="screen">
+    <section class="screen" data-script={kana.script}>
       <header class="screen-header">
         <button class="link" onClick={onExit}>
           ← Home
         </button>
         <span class="step-label">
-          {spec.title} · {queue.length} left
+          Flash cards · {queue.length} left
         </span>
       </header>
 
+      <h2 class="task-title">{spec.question}</h2>
       {spec.prompt(kana, card)}
-      <p class="hint">{spec.question}</p>
 
       <div class="choices">
         {choices.map((char) => (

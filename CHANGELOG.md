@@ -10,11 +10,16 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 ## 0.5.0 - 2026-12-13
 
 - New (experimental): Phrases. Fill in a missing kana in everyday phrases, and pick up new kana along the way.
+- Review is the only thing that changes your schedule. Sketch and Flash cards under each tab are free practice.
+- Practice and Review all are replaced by Sketch.
 
 ### Details
 
 - Settings: choose when romaji shows in phrases.
 - The app reopens on the tab you last used.
+- Hiragana and katakana prompts are colour-coded.
+- Read it and Hear it are now one Flash cards drill.
+- Tapping a learned kana on the grid sketches it without changing its schedule.
 
 ## 0.4.0 - 2026-12-12
 

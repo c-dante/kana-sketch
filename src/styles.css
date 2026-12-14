@@ -417,15 +417,32 @@ a.link {
 }
 
 .tabs {
+  width: 100%;
   display: flex;
-  gap: 0.5rem;
   justify-content: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  padding: 0.6rem 1.1rem;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
 }
 
 .tab[aria-selected="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-bottom-color: var(--script, var(--accent));
+  color: var(--ink);
   font-weight: 600;
+}
+
+[data-script] .grid {
+  padding: 0.5rem;
+  border: 3px solid var(--script);
+  border-radius: 0.8rem;
 }
 
 .grid {
@@ -492,6 +509,36 @@ a.link {
   gap: 0.3rem;
 }
 
+[data-script="hiragana"] {
+  --script: #b08a57;
+}
+
+[data-script="katakana"] {
+  --script: #6a7f99;
+}
+
+[data-script] .pad-surface {
+  border: 3px solid var(--script);
+}
+
+[data-script] .prompt {
+  width: min(100%, 340px);
+  padding: 0.6rem;
+  border: 3px solid var(--script);
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--script) 8%, var(--card));
+}
+
+.script-badge {
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--script, var(--line));
+  background: color-mix(in srgb, var(--script, var(--line)) 18%, var(--card));
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .tile {
   font: inherit;
   color: inherit;
@@ -540,6 +587,12 @@ a.link {
   from {
     opacity: 0;
   }
+}
+
+.task-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
 .section-title {

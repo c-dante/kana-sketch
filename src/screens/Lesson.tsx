@@ -31,7 +31,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
   };
 
   return (
-    <section class="screen">
+    <section class="screen" data-script={kana.script}>
       <header class="screen-header">
         <button class="link" onClick={onExit}>
           ← Home

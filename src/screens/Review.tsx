@@ -22,7 +22,6 @@ type Props = {
   next: Kana | undefined;
   // retry is true when a card missed earlier in this session comes round again; only the first try moves it.
   onGrade: (char: string, remembered: boolean, mistakes: MistakeTally | null, retry: boolean) => void;
-  onComplete?: () => void;
   // Skip the "complete" summary and leave as soon as the last card is done, as when practising one character.
   exitWhenDone?: boolean;
   onLearn: () => void;
@@ -31,7 +30,7 @@ type Props = {
 
 // Flash-card review: hear the sound and see the romaji, write the kana, then see how it went.
 // A missed card is traced and then written from memory until it comes out right, then goes back in the queue.
-export function Review({ title, initialQueue, next, onGrade, onComplete, exitWhenDone = false, onLearn, onExit }: Props) {
+export function Review({ title, initialQueue, next, onGrade, exitWhenDone = false, onLearn, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
   const [missed, setMissed] = useState<ReadonlySet<string>>(new Set());
   const [pad, setPad] = useState(0);
@@ -87,7 +86,6 @@ export function Review({ title, initialQueue, next, onGrade, onComplete, exitWhe
   const nextCard = (passedFirstTime: boolean) => {
     const rest = queue.slice(1);
     const done = passedFirstTime && rest.length === 0;
-    if (done) onComplete?.();
     if (done && exitWhenDone) return onExit();
     setQueue(passedFirstTime ? rest : [...rest, current]);
     setExtra(false);
@@ -101,7 +99,7 @@ export function Review({ title, initialQueue, next, onGrade, onComplete, exitWhe
   };
 
   return (
-    <section class="screen">
+    <section class="screen" data-script={kana.script}>
       <header class="screen-header">
         <button class="link" onClick={onExit}>
           ← Home
