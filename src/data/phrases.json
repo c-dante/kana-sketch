@@ -1,0 +1,45 @@
+[
+  { "meaning": "[Thanks|0]", "parts": [["ありがとう", "arigatou", "expression"]] },
+  { "meaning": "[Excuse me|0] / [Sorry|0]", "parts": [["すみません", "sumimasen", "expression"]] },
+  { "meaning": "[Please|0]", "parts": [["おねがいします", "onegai shimasu", "expression"]] },
+  { "meaning": "[Hello|0]", "parts": [["こんにちは", "konnichiwa", "expression"]] },
+  { "meaning": "[Nice to meet you|0]", "parts": [["はじめまして", "hajimemashite", "expression"]] },
+  { "meaning": "[Good morning|0]", "parts": [["おはようございます", "ohayou gozaimasu", "expression"]] },
+  { "meaning": "[Good evening|0]", "parts": [["こんばんは", "konbanwa", "expression"]] },
+  { "meaning": "[Thank you|0]", "parts": [["ありがとうございます", "arigatou gozaimasu", "expression"]] },
+  { "meaning": "Said before eating", "parts": [["いただきます", "itadakimasu", "expression"]] },
+  { "meaning": "[Thank you for the meal|0]", "parts": [["ごちそうさまでした", "gochisousama deshita", "expression"]] },
+  { "meaning": "[I don't understand|0]", "parts": [["わかりません", "wakarimasen", "verb"]] },
+  {
+    "meaning": "[How much|0] [is it|1][?|2]",
+    "parts": [["いくら", "ikura", "noun"], ["です", "desu", "copula"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[This one|0], [please|2]",
+    "parts": [["これ", "kore", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
+  },
+  { "meaning": "[I'm OK|0,1] / [No thanks|0,1]", "parts": [["だいじょうぶ", "daijoubu", "adjective"], ["です", "desu", "copula"]] },
+  {
+    "meaning": "[Once|1] [more|0], [please|2]",
+    "parts": [["もう", "mou", "adverb"], ["いちど", "ichido", "noun"], ["おねがいします", "onegai shimasu", "expression"]]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the toilet|0][?|4]",
+    "parts": [
+      ["トイレ", "toire", "noun"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun"],
+      ["です", "desu", "copula"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[A coffee|0], [please|2]",
+    "parts": [["コーヒー", "koohii", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
+  },
+  {
+    "meaning": "[The menu|0], [please|2]",
+    "parts": [["メニュー", "menyuu", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
+  },
+  { "meaning": "[Welcome|0] (heard in shops)", "parts": [["いらっしゃいませ", "irasshaimase", "expression"]] }
+]

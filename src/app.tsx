@@ -1,13 +1,16 @@
 import { useState } from "preact/hooks";
-import { kanaFor, lessonOrder, type Script } from "./data/kana";
+import { ALL_CHARS, kanaFor, lessonOrder, SCRIPT_LABELS, type Script } from "./data/kana";
+import { phraseQueue, type Phrase } from "./quiz/phrases";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
 import { WhatsNew } from "./components/WhatsNew";
 import { whatsNew } from "./changelog";
 import { Changelog } from "./screens/Changelog";
-import { Flashcards, type FlashcardMode } from "./screens/Flashcards";
+import { Flashcards } from "./screens/Flashcards";
+import { loadPage, savePage, type Page } from "./pages";
 import { Home } from "./screens/Home";
+import { Phrases } from "./screens/Phrases";
 import { ImportConfirm } from "./screens/ImportConfirm";
 import { Lesson } from "./screens/Lesson";
 import { Review } from "./screens/Review";
@@ -15,7 +18,8 @@ import { Stats } from "./screens/Stats";
 import { Settings } from "./screens/Settings";
 import { Tips } from "./screens/Tips";
 import { Transfer } from "./screens/Transfer";
-import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
+import { leastRecentPick } from "./quiz/sketch";
+import { dueChars, introduce, nextUnlearned, review, type Deck } from "./srs/leitner";
 import { recordDrawing, recordReview } from "./stats/stats";
 import { RELEASES, lastSeenVersion, markVersionSeen } from "./version";
 
@@ -24,8 +28,9 @@ const PRACTICE_SIZE = 10;
 type Screen =
   | { name: "home" }
   | { name: "lesson"; char: string }
-  | { name: "review"; title: string; queue: string[]; full?: boolean; single?: boolean }
-  | { name: "flashcards"; mode: FlashcardMode; queue: string[] }
+  | { name: "review"; title: string; queue: string[]; scheduled: boolean; single?: boolean }
+  | { name: "flashcards"; queue: string[] }
+  | { name: "phrases"; queue: Phrase[] }
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
@@ -34,6 +39,11 @@ type Screen =
   | { name: "import"; code: string };
 
 const HOME: Screen = { name: "home" };
+
+// Learned characters, limited to one script's kana when one is given.
+const learnedIn = (deck: Deck, script?: Script) => Object.keys(deck).filter((char) => !script || kanaFor(char).script === script);
+
+const scopedTitle = (title: string, script?: Script) => (script ? `${SCRIPT_LABELS[script]} ${title.toLowerCase()}` : title);
 
 function initialScreen(): Screen {
   const code = location.hash ? importCodeFrom(location.hash) : null;
@@ -53,7 +63,7 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [unseen, setUnseen] = useState(() => unseenReleases(profile));
-  const [script, setScript] = useState<Script>("hiragana");
+  const [page, setPage] = useState<Page>(loadPage);
 
   const popup = unseen.length > 0 && (
     <WhatsNew
@@ -75,11 +85,15 @@ export function App() {
 
   const { deck } = profile;
   const due = dueChars(deck, Date.now());
-  const nextChar = nextUnlearned(lessonOrder(script), deck);
+  const nextChar = nextUnlearned(page === "phrases" ? ALL_CHARS : lessonOrder(page), deck);
   const next = nextChar ? kanaFor(nextChar) : undefined;
   const goHome = () => setScreen(HOME);
   const learnNext = () => nextChar && setScreen({ name: "lesson", char: nextChar });
-  const startReview = () => setScreen({ name: "review", title: "Review", queue: dueChars(deck, Date.now()) });
+  const startReview = () => setScreen({ name: "review", title: "Review", queue: dueChars(deck, Date.now()), scheduled: true });
+  const pickLearned = (script?: Script) =>
+    leastRecentPick(learnedIn(deck, script), Object.fromEntries(Object.entries(profile.stats).map(([c, s]) => [c, s.lastPracticed])), PRACTICE_SIZE, Date.now());
+  const startSketch = (script?: Script) =>
+    setScreen({ name: "review", title: scopedTitle("Sketch", script), queue: pickLearned(script), scheduled: false });
 
   return (
     <>
@@ -94,18 +108,20 @@ export function App() {
         return (
           <Home
             deck={deck}
-            script={script}
-            onScript={setScript}
+            page={page}
+            onPage={(next) => {
+              savePage(next);
+              setPage(next);
+            }}
+            onPhrases={() => setScreen({ name: "phrases", queue: phraseQueue(deck, PRACTICE_SIZE) })}
             next={next}
-            dueCount={due.length}
+            due={due}
             onLearn={learnNext}
             onReview={startReview}
-            fullReviewSuggested={fullReviewSuggested(profile.lastFullReview, Date.now())}
-            onReviewAll={() => setScreen({ name: "review", title: "Review all", queue: allChars(deck), full: true })}
-            onPractice={() => setScreen({ name: "review", title: "Practice", queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
-            onFlashcards={(mode) => setScreen({ name: "flashcards", mode, queue: practicePick(deck, PRACTICE_SIZE, Date.now()) })}
+            onSketch={startSketch}
+            onFlashcards={(script) => setScreen({ name: "flashcards", queue: pickLearned(script) })}
             onPick={(char) =>
-              setScreen(deck[char] ? { name: "review", title: "Practice", queue: [char], single: true } : { name: "lesson", char })
+              setScreen(deck[char] ? { name: "review", title: "Sketch", queue: [char], scheduled: false, single: true } : { name: "lesson", char })
             }
             onStats={() => setScreen({ name: "stats" })}
             onTransfer={() => setScreen({ name: "transfer" })}
@@ -144,17 +160,25 @@ export function App() {
               commit((p) => {
                 const now = Date.now();
                 const drawn = mistakes ? recordDrawing(p.stats, char, mistakes, now) : p.stats;
-                if (retry) return { ...p, stats: drawn };
+                if (retry || !screen.scheduled) return { ...p, stats: drawn };
                 return { ...p, deck: review(p.deck, char, remembered, now), stats: recordReview(drawn, char, remembered, now) };
               })
             }
-            onComplete={screen.full ? () => commit((p) => ({ ...p, lastFullReview: Date.now() })) : undefined}
             exitWhenDone={screen.single}
             onExit={goHome}
           />
         );
       case "flashcards":
-        return <Flashcards key={screen.mode} mode={screen.mode} initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
+        return <Flashcards initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
+      case "phrases":
+        return (
+          <Phrases
+            initialQueue={screen.queue}
+            deck={deck}
+            onLearned={(char) => commit((p) => ({ ...p, deck: introduce(p.deck, char, Date.now()) }))}
+            onExit={goHome}
+          />
+        );
       case "stats":
         return <Stats profile={profile} onExit={goHome} />;
       case "tips":

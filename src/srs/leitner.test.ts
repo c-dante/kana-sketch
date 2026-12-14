@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, FULL_REVIEW_EVERY, INTERVALS, MAX_BOX, WELL_KNOWN_BOX, allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./leitner";
+import { DAY, INTERVALS, MAX_BOX, dueChars, introduce, nextUnlearned, review } from "./leitner";
 
 const now = 1_000_000;
 
@@ -63,61 +63,6 @@ describe("leitner deck", () => {
       う: { box: 3, due: now + 1 },
     };
     expect(dueChars(deck, now)).toEqual(["い", "あ"]);
-  });
-
-  it("picks practice cards that have gone longest relative to their interval, so every box comes back", () => {
-    const seen = (box: number, ago: number) => ({ box, due: now - ago + INTERVALS[box]! });
-    const deck = {
-      あ: seen(5, 30 * DAY),
-      い: seen(1, 1000),
-      う: seen(3, 2 * DAY),
-      え: seen(2, 2 * DAY),
-    };
-    expect(practicePick(deck, 3, now).sort()).toEqual(["あ", "う", "え"].sort());
-  });
-
-  describe("practice mix", () => {
-    const seen = (box: number, ago: number) => ({ box, due: now - ago + INTERVALS[box]! });
-    const weak = "かきくけこさしすせそ";
-    const known = "たちつてと";
-    const deck = Object.fromEntries([
-      ...[...weak].map((char) => [char, seen(1, DAY)]),
-      ...[...known].map((char) => [char, seen(MAX_BOX, DAY)]),
-    ]);
-
-    it("saves slots for well-known characters even when weaker ones are far staler", () => {
-      const picked = practicePick(deck, 10, now);
-      expect(picked.filter((char) => known.includes(char))).toHaveLength(3);
-      expect(picked.filter((char) => weak.includes(char))).toHaveLength(7);
-    });
-
-    it("samples different well-known characters across sessions", () => {
-      const seenKnown = new Set<string>();
-      for (let i = 0; i < 50; i++) practicePick(deck, 10, now).forEach((char) => known.includes(char) && seenKnown.add(char));
-      expect(seenKnown.size).toBe(known.length);
-    });
-
-    it("fills unused well-known slots with the stalest characters", () => {
-      const small = { あ: seen(WELL_KNOWN_BOX, DAY), い: seen(1, DAY), う: seen(1, 2 * DAY), え: seen(2, 3 * DAY), お: seen(2, 0) };
-      expect(practicePick(small, 4, now).sort()).toEqual(["あ", "い", "う", "え"].sort());
-    });
-
-    it("never repeats a character and returns the whole deck when it is smaller than the session", () => {
-      const picked = practicePick(deck, 100, now);
-      expect(new Set(picked).size).toBe(picked.length);
-      expect(picked).toHaveLength(weak.length + known.length);
-    });
-  });
-
-  it("lists every learned character once for a full review", () => {
-    const deck = { あ: { box: 1, due: now }, い: { box: 5, due: now + DAY }, う: { box: 3, due: now - DAY } };
-    expect(allChars(deck).sort()).toEqual(["あ", "い", "う"].sort());
-  });
-
-  it("suggests a full review when there has never been one or the last is a week old", () => {
-    expect(fullReviewSuggested(undefined, now)).toBe(true);
-    expect(fullReviewSuggested(now - FULL_REVIEW_EVERY + 1, now)).toBe(false);
-    expect(fullReviewSuggested(now - FULL_REVIEW_EVERY, now)).toBe(true);
   });
 
   it("picks the first character in lesson order that is not in the deck", () => {

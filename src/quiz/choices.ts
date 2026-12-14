@@ -30,7 +30,7 @@ export const CONFUSABLE: string[][] = [
   ["キ", "モ", "チ"],
 ];
 
-const shuffle = <T>(items: T[], random: () => number) =>
+export const shuffle = <T>(items: T[], random: () => number) =>
   items
     .map((item) => ({ item, key: random() }))
     .sort((a, b) => a.key - b.key)
@@ -46,10 +46,10 @@ export const SAME_SOUND: string[][] = [
 // The answer plus wrong options in shuffled order: lookalikes first, then the learned ones of the same kana with or
 // without ゛ ゜, then other learned characters, then any. Options come from the answer's script and never sound like it
 // (か and カ, or じ and ぢ, would both be right on a heard card).
-export function pickChoices(answer: string, learned: string[], random = Math.random): string[] {
+export function pickChoices(answer: string, learned: string[], random = Math.random, alsoSoundsAlike: string[] = []): string[] {
   const kana = kanaFor(answer);
   const order = lessonOrder(kana.script);
-  const soundsAlike = new Set([answer, ...SAME_SOUND.filter((group) => group.includes(answer)).flat()]);
+  const soundsAlike = new Set([answer, ...alsoSoundsAlike, ...SAME_SOUND.filter((group) => group.includes(answer)).flat()]);
   const others = (chars: string[]) => shuffle(chars.filter((c) => !soundsAlike.has(c) && order.includes(c)), random);
   const lookalikes = CONFUSABLE.filter((group) => group.includes(answer)).flat();
   const family = learned.filter((c) => order.includes(c) && kanaFor(c).base === kana.base);

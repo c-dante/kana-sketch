@@ -10,6 +10,8 @@ export type Kana = { char: string; romaji: string; script: Script; strokes: stri
 
 export const SCRIPTS: Script[] = ["hiragana", "katakana"];
 
+export const SCRIPT_LABELS: Record<Script, string> = { hiragana: "Hiragana", katakana: "Katakana" };
+
 const strokesByChar: Record<string, string[]> = strokeData;
 
 function buildScript(script: Script, list: [string, string][]): Kana[] {

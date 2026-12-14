@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { GraderDemo } from "../components/GraderDemo";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor } from "../data/kana";
-import { HANDS, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type TraceSpeed } from "../settings";
+import { HANDS, ROMAJI_MODES, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type RomajiMode, type TraceSpeed } from "../settings";
 import { DEFAULT_GRADER, GRADERS, graderById } from "../stroke/graders";
 
 const PREVIEW = kanaFor("あ");
@@ -61,6 +61,21 @@ export function Settings({ onExit }: { onExit: () => void }) {
             onClick={() => change({ ...settings, hand })}
           >
             {HANDS[hand].label}
+          </button>
+        ))}
+      </div>
+
+      <h2 class="section-title">Romaji in phrases</h2>
+      <p class="hint">When to show the romaji under phrases. The missing kana's sound stays hidden until you tap it or answer.</p>
+      <div class="actions" role="radiogroup" aria-label="Romaji in phrases">
+        {(Object.keys(ROMAJI_MODES) as RomajiMode[]).map((romaji) => (
+          <button
+            role="radio"
+            aria-checked={settings.romaji === romaji}
+            class={settings.romaji === romaji ? "primary" : ""}
+            onClick={() => change({ ...settings, romaji })}
+          >
+            {ROMAJI_MODES[romaji].label}
           </button>
         ))}
       </div>

@@ -1,11 +1,11 @@
 import { useRef, useState } from "preact/hooks";
-import { kanaFor, type Script } from "../data/kana";
+import { kanaFor, SCRIPT_LABELS, SCRIPTS, type Script } from "../data/kana";
 import { PASS_MAX_MISTAKES } from "../screens/Review";
 import { totalMistakes } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
 import type { Grader } from "../stroke/grader";
 import { DrawPad } from "./DrawPad";
-import { ScriptTabs } from "./ScriptTabs";
+import { Tabs } from "./Tabs";
 
 // Characters with curls, short ticks and lookalikes, where graders differ most.
 const DEMO_CHARS: Record<Script, string[]> = {
@@ -39,8 +39,8 @@ export function GraderDemo({ grader }: { grader: Grader }) {
   };
 
   return (
-    <div class="grader-demo">
-      <ScriptTabs script={script} onScript={chooseScript} label="Demo script" />
+    <div class="grader-demo" data-script={script}>
+      <Tabs options={SCRIPTS} labels={SCRIPT_LABELS} value={script} onChange={chooseScript} label="Demo script" />
       <DrawPad
         key={pad}
         kana={kana}
