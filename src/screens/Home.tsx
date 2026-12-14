@@ -1,5 +1,5 @@
-import { ScriptTabs } from "../components/ScriptTabs";
-import { hasMarks, KANA_BY_SCRIPT, type Kana, type Script } from "../data/kana";
+import { Tabs } from "../components/Tabs";
+import { hasMarks, KANA_BY_SCRIPT, SCRIPT_LABELS, SCRIPTS, type Kana, type Script } from "../data/kana";
 import type { Deck } from "../srs/leitner";
 import { APP_COMMIT, APP_VERSION } from "../version";
 import type { FlashcardMode } from "./Flashcards";
@@ -35,7 +35,7 @@ export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview
   return (
     <section class="screen">
       <h1 class="title">Kana Sketch</h1>
-      <ScriptTabs script={script} onScript={onScript} label="Script" />
+      <Tabs options={SCRIPTS} labels={SCRIPT_LABELS} value={script} onChange={onScript} label="Script" />
       <div class="actions">
         <button class="primary" onClick={onLearn} disabled={!next}>
           {next ? `Learn ${next.char} (${next.romaji})` : `All ${script} learned`}
