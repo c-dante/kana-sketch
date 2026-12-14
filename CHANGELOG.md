@@ -7,7 +7,7 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
   changelog screen. A release with only details doesn't pop up.
 
-## 0.5.0 - 2026-12-13
+## 0.5.0 - 2026-12-14
 
 - New (experimental): Phrases. Fill in a missing kana in everyday phrases, and pick up new kana along the way.
 - Review is the only thing that changes your schedule. Sketch and Flash cards under each tab are free practice.
