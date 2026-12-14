@@ -1,5 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
-import { Gloss, PhraseRomaji, PhraseText, useTaps } from "../components/PhraseText";
+import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { blankIndex, needsHint, spokenAs, type Phrase } from "../quiz/phrases";
@@ -42,7 +42,6 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const [missed, setMissed] = useState<Set<Phrase>>(new Set());
   const [shown, setShown] = useState(NOTHING_SHOWN);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const taps = useTaps(queue[0]);
   const romajiRule = ROMAJI_RULES[useMemo(() => loadSettings().romaji, [])];
   const voice = useJapaneseVoice();
   const current = queue[0];
@@ -68,7 +67,9 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
 
   const correct = picked === answer;
   const soundShown = Boolean(picked) || shown.syllable || needsHint(deck[answer]?.box ?? 1, missed.has(current));
+  const romajiShown = romajiRule.shown(Boolean(picked), shown.romaji);
   const show = (what: keyof typeof NOTHING_SHOWN) => setShown({ ...shown, [what]: true });
+  const toggle = (what: keyof typeof NOTHING_SHOWN) => setShown({ ...shown, [what]: !shown[what] });
 
   const choose = (char: string) => {
     if (picked) return;
@@ -105,10 +106,21 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         <span class="step-label">Phrases · {queue.length} left</span>
       </header>
 
-      <div class="phrase-line">
-        <p class="phrase-text">
-          <PhraseText phrase={current} blank={{ index: blank, revealed: Boolean(picked), state: picked ? (correct ? "good" : "bad") : "" }} taps={taps} />
-        </p>
+      <p class="phrase-text">
+        <PhraseRuby
+          phrase={current}
+          romaji={romajiShown}
+          blank={{
+            index: blank,
+            revealed: Boolean(picked),
+            state: picked ? (correct ? "good" : "bad") : "",
+            soundMasked: !soundShown,
+            onRevealSound: () => show("syllable"),
+          }}
+        />
+      </p>
+
+      <div class="phrase-tools">
         <button
           class="icon-button"
           onClick={() => speak(current.text)}
@@ -118,19 +130,22 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         >
           <span aria-hidden="true">{voice ? "🔊" : "🔇"}</span>
         </button>
-      </div>
-
-      {romajiRule.shown(Boolean(picked), shown.romaji) ? (
-        <p class="phrase-romaji">
-          <PhraseRomaji phrase={current} blank={blank} masked={!soundShown} onReveal={() => show("syllable")} />
-        </p>
-      ) : (
-        romajiRule.canAsk && (
-          <button class="icon-button" onClick={() => show("romaji")} title="Show the romaji">
+        {romajiRule.canAsk && (
+          <button class="icon-button" aria-pressed={romajiShown} disabled={Boolean(picked)} onClick={() => toggle("romaji")} title="Show the romaji">
             <span aria-hidden="true">💡</span> Hint
           </button>
-        )
-      )}
+        )}
+        <button
+          class="icon-button"
+          aria-pressed={Boolean(picked) || shown.meaning}
+          disabled={Boolean(picked)}
+          onClick={() => toggle("meaning")}
+          aria-label="Show the translation"
+          title="Show the translation"
+        >
+          <TranslateIcon />
+        </button>
+      </div>
 
       <div class="choices">
         {choices.map((char) => (
@@ -140,20 +155,16 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         ))}
       </div>
 
-      {picked || shown.meaning ? (
+      {(picked || shown.meaning) && (
         <p class="phrase-meaning">
-          <span class="phrase-meaning-label">Means</span>“<Gloss phrase={current} taps={taps} />”
+          <span class="phrase-meaning-label">Means</span>“{current.meaning}”
         </p>
-      ) : (
-        <button class="icon-button" onClick={() => show("meaning")} aria-label="Show the translation" title="Show the translation">
-          <TranslateIcon />
-        </button>
       )}
 
       {picked && (
         <>
           <p class={`verdict ${correct ? "good" : "bad"}`}>
-            {correct ? "Right!" : `It's ${answer} (${kanaFor(answer).romaji}). It'll come back around.`}
+            {correct ? "Right!" : `It's ${answer} (${kanaFor(answer).romaji}).`}
           </p>
           {spoken?.irregular && (
             <p class="hint">

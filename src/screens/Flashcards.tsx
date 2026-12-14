@@ -110,7 +110,7 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
       {picked && (
         <>
           <p class={`verdict ${correct ? "good" : "bad"}`}>
-            {correct ? "Right!" : `That's ${kana.char} (${kana.romaji}). It'll come back around.`}
+            {correct ? "Right!" : `That's ${kana.char} (${kana.romaji}).`}
           </p>
           <button class="primary" onClick={nextCard}>
             Next

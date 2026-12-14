@@ -285,15 +285,19 @@ a.link {
   color: var(--muted);
 }
 
-.phrase-line {
+.phrase-tools {
   display: flex;
-  align-items: center;
+  justify-content: center;
   gap: 0.5rem;
 }
 
-.phrase-romaji {
-  margin: 0;
-  font-size: 1.2rem;
+.icon-button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--paper);
+}
+
+.romaji-hidden {
+  visibility: hidden;
 }
 
 .icon-button {
@@ -373,8 +377,11 @@ a.link {
 }
 
 .phrase-ruby {
-  font-size: 1.3rem;
   line-height: 2;
+}
+
+.phrase-table .phrase-ruby {
+  font-size: 1.3rem;
 }
 
 .phrase-ruby ruby {
@@ -402,9 +409,8 @@ a.link {
 }
 
 .linked {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--ink);
+  background: rgb(240 200 80 / 0.45);
+  box-shadow: 0 0 0 2px rgb(240 200 80 / 0.45);
 }
 
 .part-legend {

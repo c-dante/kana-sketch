@@ -1,7 +1,9 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { linked, PART_KINDS, syllables, words, type Link, type PartKind, type Phrase } from "../quiz/phrases";
+import { linked, PART_KINDS, words, type Link, type PartKind, type Phrase, type Syllable } from "../quiz/phrases";
 
-type Blank = { index: number; revealed: boolean; state: string };
+// A hidden character: shown once revealed, with `state` colouring it; its sound stays masked in the romaji until tapped.
+export type Blank = { index: number; revealed: boolean; state: string; soundMasked: boolean; onRevealSound: () => void };
 
 export type Taps = { parts: number[]; gloss: number[]; tap: (from: "part" | "gloss", index: number) => void };
 
@@ -29,41 +31,38 @@ const tappable = (onTap: () => void) => ({
 const wordClass = (kind: PartKind, taps: Taps | undefined, part: number) =>
   `word part-${kind} ${taps ? "tappable" : ""} ${taps?.parts.includes(part) ? "linked" : ""}`;
 
-// The phrase's kana coloured by part kind, with an optional hidden character; lines only break between words.
-export function PhraseText({ phrase, blank, taps }: { phrase: Phrase; blank?: Blank; taps?: Taps }) {
-  const chars = [...phrase.text];
-  return (
-    <span lang="ja">
-      {words(phrase).map((word, part) => {
-        const start = word[0]!.start;
-        return (
-          <>
-            <wbr />
-            <span class={wordClass(word[0]!.kind, taps, part)} {...(taps && tappable(() => taps.tap("part", part)))}>
-              {chars.slice(start, word[word.length - 1]!.end).map((char, i) =>
-                start + i === blank?.index ? <span class={`phrase-blank ${blank.state}`}>{blank.revealed ? char : " "}</span> : char,
-              )}
-            </span>
-          </>
-        );
-      })}
-    </span>
-  );
+const holdsBlank = (s: Syllable, blank: Blank | undefined): blank is Blank => !!blank && s.start <= blank.index && blank.index < s.end;
+
+// A syllable's romaji (the blank's highlighted, or a ? to tap while masked); hidden romaji keeps its space so showing it doesn't shift the page.
+function SyllableRomaji({ syllable, blank, hidden }: { syllable: Syllable; blank?: Blank; hidden: boolean }) {
+  const rt = (content: ComponentChildren) => <rt class={hidden ? "romaji-hidden" : ""}>{content}</rt>;
+  if (!holdsBlank(syllable, blank)) return rt(syllable.romaji);
+  if (blank.soundMasked && !blank.revealed)
+    return rt(
+      <button class="romaji-blank" onClick={blank.onRevealSound} tabIndex={hidden ? -1 : 0} aria-label="Show the missing sound" title="Show the missing sound">
+        ?
+      </button>,
+    );
+  return rt(<span class="romaji-highlight">{syllable.romaji}</span>);
 }
 
-// The phrase with each syllable's romaji set under its kana, coloured by part; lines only break between words.
-export function PhraseRuby({ phrase, romaji = true, taps }: { phrase: Phrase; romaji?: boolean; taps?: Taps }) {
+type RubyProps = { phrase: Phrase; romaji?: boolean; blank?: Blank; taps?: Taps; class?: string };
+
+// The phrase coloured by part, with each syllable's romaji under its kana and an optional hidden character; lines only break between words.
+export function PhraseRuby({ phrase, romaji = true, blank, taps, class: className = "" }: RubyProps) {
   const chars = [...phrase.text];
   return (
-    <span class="phrase-ruby" lang="ja">
+    <span class={`phrase-ruby ${className}`} lang="ja">
       {words(phrase).map((word, part) => (
         <>
           <wbr />
           <span class={wordClass(word[0]!.kind, taps, part)} {...(taps && tappable(() => taps.tap("part", part)))}>
             {word.map((s) => (
               <ruby>
-                {chars.slice(s.start, s.end).join("")}
-                {romaji && <rt>{s.romaji}</rt>}
+                {chars.slice(s.start, s.end).map((char, i) =>
+                  s.start + i === blank?.index ? <span class={`phrase-blank ${blank.state}`}>{blank.revealed ? char : " "}</span> : char,
+                )}
+                <SyllableRomaji syllable={s} blank={blank} hidden={!romaji} />
               </ruby>
             ))}
           </span>
@@ -108,29 +107,5 @@ export function PartLegend() {
         <span class={`part-${kind}`}>{PART_LABELS[kind]}</span>
       ))}
     </p>
-  );
-}
-
-type RomajiProps = { phrase: Phrase; blank?: number; masked?: boolean; onReveal?: () => void };
-
-// The phrase's romaji, each word in its part's colour; the blank's syllable is highlighted, or masked until tapped.
-export function PhraseRomaji({ phrase, blank, masked, onReveal }: RomajiProps) {
-  return (
-    <span>
-      {syllables(phrase).map(({ start, end, romaji, kind, spaceBefore }) => (
-        <>
-          {spaceBefore && " "}
-          {blank === undefined || blank < start || blank >= end ? (
-            <span class={`part-${kind}`}>{romaji}</span>
-          ) : masked ? (
-            <button class="romaji-blank" onClick={onReveal} aria-label="Show the missing sound" title="Show the missing sound">
-              ?
-            </button>
-          ) : (
-            <span class="romaji-highlight">{romaji}</span>
-          )}
-        </>
-      ))}
-    </span>
   );
 }
