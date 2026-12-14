@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import { kanaFor, lessonOrder, type Script } from "./data/kana";
+import { ALL_CHARS, kanaFor, lessonOrder } from "./data/kana";
+import { phraseQueue, type Phrase } from "./quiz/phrases";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
@@ -7,7 +8,9 @@ import { WhatsNew } from "./components/WhatsNew";
 import { whatsNew } from "./changelog";
 import { Changelog } from "./screens/Changelog";
 import { Flashcards, type FlashcardMode } from "./screens/Flashcards";
+import { loadPage, savePage, type Page } from "./pages";
 import { Home } from "./screens/Home";
+import { Phrases } from "./screens/Phrases";
 import { ImportConfirm } from "./screens/ImportConfirm";
 import { Lesson } from "./screens/Lesson";
 import { Review } from "./screens/Review";
@@ -15,7 +18,7 @@ import { Stats } from "./screens/Stats";
 import { Settings } from "./screens/Settings";
 import { Tips } from "./screens/Tips";
 import { Transfer } from "./screens/Transfer";
-import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review } from "./srs/leitner";
+import { allChars, dueChars, fullReviewSuggested, introduce, nextUnlearned, practicePick, review, type Deck } from "./srs/leitner";
 import { recordDrawing, recordReview } from "./stats/stats";
 import { RELEASES, lastSeenVersion, markVersionSeen } from "./version";
 
@@ -26,6 +29,7 @@ type Screen =
   | { name: "lesson"; char: string }
   | { name: "review"; title: string; queue: string[]; full?: boolean; single?: boolean }
   | { name: "flashcards"; mode: FlashcardMode; queue: string[] }
+  | { name: "phrases"; queue: Phrase[] }
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
@@ -53,7 +57,7 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [unseen, setUnseen] = useState(() => unseenReleases(profile));
-  const [script, setScript] = useState<Script>("hiragana");
+  const [page, setPage] = useState<Page>(loadPage);
 
   const popup = unseen.length > 0 && (
     <WhatsNew
@@ -75,7 +79,7 @@ export function App() {
 
   const { deck } = profile;
   const due = dueChars(deck, Date.now());
-  const nextChar = nextUnlearned(lessonOrder(script), deck);
+  const nextChar = nextUnlearned(page === "phrases" ? ALL_CHARS : lessonOrder(page), deck);
   const next = nextChar ? kanaFor(nextChar) : undefined;
   const goHome = () => setScreen(HOME);
   const learnNext = () => nextChar && setScreen({ name: "lesson", char: nextChar });
@@ -94,8 +98,12 @@ export function App() {
         return (
           <Home
             deck={deck}
-            script={script}
-            onScript={setScript}
+            page={page}
+            onPage={(next) => {
+              savePage(next);
+              setPage(next);
+            }}
+            onPhrases={() => setScreen({ name: "phrases", queue: phraseQueue(deck, PRACTICE_SIZE) })}
             next={next}
             dueCount={due.length}
             onLearn={learnNext}
@@ -155,6 +163,15 @@ export function App() {
         );
       case "flashcards":
         return <Flashcards key={screen.mode} mode={screen.mode} initialQueue={screen.queue} learned={Object.keys(deck)} onExit={goHome} />;
+      case "phrases":
+        return (
+          <Phrases
+            initialQueue={screen.queue}
+            deck={deck}
+            onLearned={(char) => commit((p) => ({ ...p, deck: introduce(p.deck, char, Date.now()) }))}
+            onExit={goHome}
+          />
+        );
       case "stats":
         return <Stats profile={profile} onExit={goHome} />;
       case "tips":

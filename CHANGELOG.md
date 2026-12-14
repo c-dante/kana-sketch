@@ -7,6 +7,15 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
   changelog screen. A release with only details doesn't pop up.
 
+## 0.5.0 - 2026-12-13
+
+- New (experimental): Phrases. Fill in a missing kana in everyday phrases, and pick up new kana along the way.
+
+### Details
+
+- Settings: choose when romaji shows in phrases.
+- The app reopens on the tab you last used.
+
 ## 0.4.0 - 2026-12-12
 
 - New: katakana.

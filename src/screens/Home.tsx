@@ -1,14 +1,20 @@
+import type { ComponentChildren } from "preact";
+import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
 import { Tabs } from "../components/Tabs";
-import { hasMarks, KANA_BY_SCRIPT, SCRIPT_LABELS, SCRIPTS, type Kana, type Script } from "../data/kana";
+import { hasMarks, KANA_BY_SCRIPT, type Kana, type Script } from "../data/kana";
+import { PAGE_LABELS, PAGES, type Page } from "../pages";
+import { PHRASES, type Phrase } from "../quiz/phrases";
+import { loadSettings } from "../settings";
 import type { Deck } from "../srs/leitner";
 import { APP_COMMIT, APP_VERSION } from "../version";
 import type { FlashcardMode } from "./Flashcards";
 
 type Props = {
   deck: Deck;
-  script: Script;
-  onScript: (script: Script) => void;
+  page: Page;
+  onPage: (page: Page) => void;
   next: Kana | undefined;
+  onPhrases: () => void;
   dueCount: number;
   onLearn: () => void;
   onReview: () => void;
@@ -29,17 +35,101 @@ const GRID_SECTIONS: { label: string; keep: (kana: Kana) => boolean }[] = [
   { label: "diacritics progress", keep: hasMarks },
 ];
 
-// Dashboard: learn from the open script's page; review, practise and flashcards cover every learned character.
-export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview, fullReviewSuggested, onReviewAll, onPractice, onFlashcards, onPick, onStats, onTransfer, onTips, onSettings, onChangelog }: Props) {
+type PageView = { primary: ComponentChildren; body: ComponentChildren };
+
+// A script page: learn its next kana, and its grid of progress.
+function scriptView(script: Script, { deck, next, onLearn, onPick }: Props): PageView {
+  return {
+    primary: (
+      <button class="primary" onClick={onLearn} disabled={!next}>
+        {next ? `Learn ${next.char} (${next.romaji})` : `All ${script} learned`}
+      </button>
+    ),
+    body: GRID_SECTIONS.map(({ label, keep }) => (
+      <div key={label} class="grid" aria-label={`${script} ${label}`}>
+        {KANA_BY_SCRIPT[script].filter(keep).map((k) => {
+          const box = deck[k.char]?.box;
+          return (
+            <button
+              class={`tile ${box ? `box-${box}` : "unlearned"}`}
+              onClick={() => onPick(k.char)}
+              title={box ? `Review ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
+            >
+              <span class="tile-char">{k.char}</span>
+              <span class="tile-romaji">{k.romaji}</span>
+            </button>
+          );
+        })}
+      </div>
+    )),
+  };
+}
+
+// One phrase and its translation, where tapping a word highlights its match on the other side.
+function PhraseRow({ phrase, romaji }: { phrase: Phrase; romaji: boolean }) {
+  const taps = useTaps(phrase);
+  return (
+    <tr>
+      <td>
+        <PhraseRuby phrase={phrase} romaji={romaji} taps={taps} />
+      </td>
+      <td class="phrase-table-meaning">
+        <Gloss phrase={phrase} taps={taps} />
+      </td>
+    </tr>
+  );
+}
+
+// The phrases page: practise phrases, which bring in new kana, and a list of them all with romaji and meaning.
+function phrasesView({ onPhrases }: Props): PageView {
+  const romaji = loadSettings().romaji !== "hidden";
+  return {
+    primary: (
+      <button class="primary" onClick={onPhrases}>
+        Practice phrases
+      </button>
+    ),
+    body: (
+      <>
+        <table class="phrase-table">
+          <tbody>
+            {PHRASES.map((phrase) => (
+              <PhraseRow phrase={phrase} romaji={romaji} />
+            ))}
+          </tbody>
+        </table>
+        <PartLegend />
+      </>
+    ),
+  };
+}
+
+// Dashboard: the open page's own learning; review, practise and flashcards cover every learned character.
+export function Home(props: Props) {
+  const {
+    deck,
+    page,
+    onPage,
+    dueCount,
+    onReview,
+    fullReviewSuggested,
+    onReviewAll,
+    onPractice,
+    onFlashcards,
+    onStats,
+    onTransfer,
+    onTips,
+    onSettings,
+    onChangelog,
+  } = props;
   const hasLearned = Object.keys(deck).length > 0;
+  const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
   return (
     <section class="screen">
       <h1 class="title">Kana Sketch</h1>
-      <Tabs options={SCRIPTS} labels={SCRIPT_LABELS} value={script} onChange={onScript} label="Script" />
+      <Tabs options={PAGES} labels={PAGE_LABELS} value={page} onChange={onPage} label="Page" />
       <div class="actions">
-        <button class="primary" onClick={onLearn} disabled={!next}>
-          {next ? `Learn ${next.char} (${next.romaji})` : `All ${script} learned`}
-        </button>
+        {view.primary}
         <button onClick={onReview} disabled={dueCount === 0}>
           Review · {dueCount} due
         </button>
@@ -63,23 +153,7 @@ export function Home({ deck, script, onScript, next, dueCount, onLearn, onReview
         </button>
       </div>
 
-      {GRID_SECTIONS.map(({ label, keep }) => (
-        <div key={label} class="grid" aria-label={`${script} ${label}`}>
-          {KANA_BY_SCRIPT[script].filter(keep).map((k) => {
-            const box = deck[k.char]?.box;
-            return (
-              <button
-                class={`tile ${box ? `box-${box}` : "unlearned"}`}
-                onClick={() => onPick(k.char)}
-                title={box ? `Review ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
-              >
-                <span class="tile-char">{k.char}</span>
-                <span class="tile-romaji">{k.romaji}</span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
+      {view.body}
 
       <nav class="pad-tools">
         <button class="link" onClick={onStats}>

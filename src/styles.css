@@ -245,6 +245,177 @@ a.link {
   opacity: 0.4;
 }
 
+.phrase-text {
+  margin: 0;
+  font-size: 2.4rem;
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+
+.phrase-blank {
+  display: inline-block;
+  min-width: 1em;
+  border-bottom: 3px solid var(--accent);
+}
+
+.phrase-blank.good {
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.phrase-blank.bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.phrase-meaning {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-left: 3px solid var(--line);
+  font-style: italic;
+  font-size: 1.1rem;
+}
+
+.phrase-meaning-label {
+  display: block;
+  font-style: normal;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.phrase-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.phrase-romaji {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 2.6rem;
+  padding: 0.35rem 0.6rem;
+  font-weight: 600;
+}
+
+.icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.part-noun {
+  color: #2f6db5;
+}
+
+.part-verb {
+  color: #7b4bb3;
+}
+
+.part-adjective {
+  color: #a3418f;
+}
+
+.part-adverb {
+  color: #8a6a3a;
+}
+
+.part-particle {
+  color: #c27a12;
+}
+
+.part-copula {
+  color: #5a6b7d;
+}
+
+.part-expression {
+  color: var(--ink);
+}
+
+.romaji-blank {
+  min-width: 1.6em;
+  padding: 0 0.3em;
+  font: inherit;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.romaji-highlight {
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.phrase-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.phrase-table td {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.phrase-table td.phrase-table-meaning {
+  width: 38%;
+  padding-left: 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.phrase-ruby {
+  font-size: 1.3rem;
+  line-height: 2;
+}
+
+.phrase-ruby ruby {
+  ruby-position: under;
+  ruby-align: center;
+}
+
+.phrase-ruby rt {
+  font-size: 0.5em;
+  letter-spacing: 0;
+}
+
+.phrase-ruby .word + .word {
+  margin-left: 0.4em;
+}
+
+.word {
+  white-space: nowrap;
+}
+
+.tappable {
+  cursor: pointer;
+  border-radius: 0.2em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.linked {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--ink);
+}
+
+.part-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 0.9rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .tabs {
   display: flex;
   gap: 0.5rem;
