@@ -377,7 +377,7 @@ a.link {
 }
 
 .phrase-ruby {
-  line-height: 2;
+  line-height: 2.4;
 }
 
 .phrase-table .phrase-ruby {
@@ -396,6 +396,37 @@ a.link {
 
 .phrase-ruby .word + .word {
   margin-left: 0.4em;
+}
+
+.pitch-high {
+  padding-top: 0.15em;
+  border-top: 0.08em solid var(--accent);
+}
+
+.pitch-preview {
+  margin: 0;
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.chip {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+
+.chip[aria-checked="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--card);
 }
 
 .word {

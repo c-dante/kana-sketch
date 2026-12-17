@@ -1,11 +1,26 @@
 import { useState } from "preact/hooks";
 import { GraderDemo } from "../components/GraderDemo";
 import { StrokeAnimation } from "../components/StrokeDemo";
+import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
-import { HANDS, ROMAJI_MODES, TRACE_SPEEDS, loadSettings, saveSettings, type Hand, type RomajiMode, type TraceSpeed } from "../settings";
+import { PHRASES } from "../quiz/phrases";
+import {
+  HANDS,
+  PITCH_MODES,
+  ROMAJI_MODES,
+  TRACE_SPEEDS,
+  loadSettings,
+  saveSettings,
+  type Hand,
+  type PitchMode,
+  type RomajiMode,
+  type TraceSpeed,
+} from "../settings";
 import { DEFAULT_GRADER, GRADERS, graderById } from "../stroke/graders";
 
 const PREVIEW = kanaFor("あ");
+
+const PITCH_PREVIEW = PHRASES.find((p) => p.text === "ありがとうございます")!;
 
 // Preferences that change how the app plays, saved on this device.
 export function Settings({ onExit }: { onExit: () => void }) {
@@ -79,6 +94,24 @@ export function Settings({ onExit }: { onExit: () => void }) {
           </button>
         ))}
       </div>
+
+      <h2 class="section-title">Pitch accent in phrases</h2>
+      <p class="hint">A line over the kana marks where your voice goes high. No line means low.</p>
+      <div class="actions" role="radiogroup" aria-label="Pitch accent in phrases">
+        {(Object.keys(PITCH_MODES) as PitchMode[]).map((pitch) => (
+          <button
+            role="radio"
+            aria-checked={settings.pitch === pitch}
+            class={settings.pitch === pitch ? "primary" : ""}
+            onClick={() => change({ ...settings, pitch })}
+          >
+            {PITCH_MODES[pitch].label}
+          </button>
+        ))}
+      </div>
+      <p class="pitch-preview">
+        <PhraseRuby phrase={PITCH_PREVIEW} pitch={settings.pitch === "shown"} />
+      </p>
 
       <h2 class="section-title">Stroke checking</h2>
       <p class="hint">How each stroke you write is judged. Pick one and trace below to feel the difference.</p>

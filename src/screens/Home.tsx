@@ -2,8 +2,8 @@ import type { ComponentChildren } from "preact";
 import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
 import { Tabs } from "../components/Tabs";
 import { hasMarks, KANA_BY_SCRIPT, kanaFor, type Kana, type Script } from "../data/kana";
-import { PAGE_LABELS, PAGES, type Page } from "../pages";
-import { PHRASES, type Phrase } from "../quiz/phrases";
+import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
+import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
 import { loadSettings } from "../settings";
 import type { Deck } from "../srs/leitner";
 import { APP_COMMIT, APP_VERSION } from "../version";
@@ -13,6 +13,8 @@ type Props = {
   page: Page;
   onPage: (page: Page) => void;
   next: Kana | undefined;
+  filter: PhraseFilter;
+  onFilter: (filter: PhraseFilter) => void;
   onPhrases: () => void;
   due: string[];
   onLearn: () => void;
@@ -76,39 +78,51 @@ function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcard
   };
 }
 
-// One phrase and its translation, where tapping a word highlights its match on the other side.
-function PhraseRow({ phrase, romaji }: { phrase: Phrase; romaji: boolean }) {
-  const taps = useTaps(phrase);
+// Phrases beside their translations, where tapping a word highlights its match on the other side, one word at a time.
+function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: boolean; pitch: boolean }) {
+  const tapsFor = useTaps();
   return (
-    <tr>
-      <td>
-        <PhraseRuby phrase={phrase} romaji={romaji} taps={taps} />
-      </td>
-      <td class="phrase-table-meaning">
-        <Gloss phrase={phrase} taps={taps} />
-      </td>
-    </tr>
+    <table class="phrase-table">
+      <tbody>
+        {phrases.map((phrase) => {
+          const taps = tapsFor(phrase);
+          return (
+            <tr>
+              <td>
+                <PhraseRuby phrase={phrase} romaji={romaji} pitch={pitch} taps={taps} />
+              </td>
+              <td class="phrase-table-meaning">
+                <Gloss phrase={phrase} taps={taps} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
-// The phrases page: practise phrases, which bring in new kana, and a list of them all with romaji and meaning.
-function phrasesView({ onPhrases }: Props): PageView {
-  const romaji = loadSettings().romaji !== "hidden";
+const FILTER_LABELS: Record<PhraseFilter, string> = { all: "all", ...CATEGORIES };
+
+// The phrases page: pick a category, practise its phrases, which bring in new kana, and list them with romaji and meaning.
+function phrasesView({ filter, onFilter, onPhrases }: Props): PageView {
+  const { romaji, pitch } = loadSettings();
   return {
     primary: (
       <button class="primary" onClick={onPhrases}>
-        Practice phrases
+        Practice {filter === "all" ? "" : `${CATEGORIES[filter]} `}phrases
       </button>
     ),
     body: (
       <>
-        <table class="phrase-table">
-          <tbody>
-            {PHRASES.map((phrase) => (
-              <PhraseRow phrase={phrase} romaji={romaji} />
-            ))}
-          </tbody>
-        </table>
+        <div class="chips" role="radiogroup" aria-label="Phrase category">
+          {PHRASE_FILTERS.map((option) => (
+            <button role="radio" aria-checked={filter === option} class="chip" onClick={() => onFilter(option)}>
+              {FILTER_LABELS[option]}
+            </button>
+          ))}
+        </div>
+        <PhraseTable phrases={phrasesIn(filter)} romaji={romaji !== "hidden"} pitch={pitch === "shown"} />
         <PartLegend />
       </>
     ),
@@ -169,6 +183,10 @@ export function Home(props: Props) {
         <p>
           Stroke data from <a href="https://kanjivg.tagaini.net">KanjiVG</a> by Ulrich Apel, licensed{" "}
           <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.
+        </p>
+        <p>
+          Pitch accents from <a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>, licensed{" "}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
         </p>
       </footer>
     </section>

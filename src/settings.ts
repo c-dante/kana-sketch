@@ -19,21 +19,29 @@ export const ROMAJI_MODES = {
   hidden: { label: "Hidden" },
 } as const;
 
+export const PITCH_MODES = {
+  shown: { label: "Show" },
+  hidden: { label: "Hide" },
+} as const;
+
 export type TraceSpeed = keyof typeof TRACE_SPEEDS;
 
 export type RomajiMode = keyof typeof ROMAJI_MODES;
 
+export type PitchMode = keyof typeof PITCH_MODES;
+
 export type Hand = keyof typeof HANDS;
 
-export type Settings = { traceSpeed: TraceSpeed; hand: Hand; grader: string; romaji: RomajiMode };
+export type Settings = { traceSpeed: TraceSpeed; hand: Hand; grader: string; romaji: RomajiMode; pitch: PitchMode };
 
-const DEFAULTS: Settings = { traceSpeed: "normal", hand: "right", grader: DEFAULT_GRADER.id, romaji: "afterAnswer" };
+const DEFAULTS: Settings = { traceSpeed: "normal", hand: "right", grader: DEFAULT_GRADER.id, romaji: "afterAnswer", pitch: "shown" };
 
 const CHOICES: { [K in keyof Settings]: Record<Settings[K], unknown> } = {
   traceSpeed: TRACE_SPEEDS,
   hand: HANDS,
   grader: Object.fromEntries(GRADERS.map((g) => [g.id, g])),
   romaji: ROMAJI_MODES,
+  pitch: PITCH_MODES,
 };
 
 const valid = <K extends keyof Settings>(key: K, value: unknown): value is Settings[K] =>
@@ -48,6 +56,7 @@ export function loadSettings(): Settings {
       hand: valid("hand", saved.hand) ? saved.hand : DEFAULTS.hand,
       grader: valid("grader", saved.grader) ? saved.grader : DEFAULTS.grader,
       romaji: valid("romaji", saved.romaji) ? saved.romaji : DEFAULTS.romaji,
+      pitch: valid("pitch", saved.pitch) ? saved.pitch : DEFAULTS.pitch,
     };
   } catch {
     return DEFAULTS;
