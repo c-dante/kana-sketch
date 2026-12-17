@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { ALL_CHARS, kanaFor, lessonOrder, SCRIPT_LABELS, type Script } from "./data/kana";
-import { phraseQueue, type Phrase } from "./quiz/phrases";
+import { phraseQueue, type Phrase, type PhraseFilter } from "./quiz/phrases";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
@@ -8,7 +8,7 @@ import { WhatsNew } from "./components/WhatsNew";
 import { whatsNew } from "./changelog";
 import { Changelog } from "./screens/Changelog";
 import { Flashcards } from "./screens/Flashcards";
-import { loadPage, savePage, type Page } from "./pages";
+import { openPage, phraseFilter, type Page } from "./pages";
 import { Home } from "./screens/Home";
 import { Phrases } from "./screens/Phrases";
 import { ImportConfirm } from "./screens/ImportConfirm";
@@ -63,7 +63,8 @@ export function App() {
   const [profile, setProfile] = useState<Profile>(loadProfile);
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [unseen, setUnseen] = useState(() => unseenReleases(profile));
-  const [page, setPage] = useState<Page>(loadPage);
+  const [page, setPage] = useState<Page>(openPage.load);
+  const [filter, setFilter] = useState<PhraseFilter>(phraseFilter.load);
 
   const popup = unseen.length > 0 && (
     <WhatsNew
@@ -110,10 +111,15 @@ export function App() {
             deck={deck}
             page={page}
             onPage={(next) => {
-              savePage(next);
+              openPage.save(next);
               setPage(next);
             }}
-            onPhrases={() => setScreen({ name: "phrases", queue: phraseQueue(deck, PRACTICE_SIZE) })}
+            filter={filter}
+            onFilter={(next) => {
+              phraseFilter.save(next);
+              setFilter(next);
+            }}
+            onPhrases={() => setScreen({ name: "phrases", queue: phraseQueue(deck, PRACTICE_SIZE, filter) })}
             next={next}
             due={due}
             onLearn={learnNext}

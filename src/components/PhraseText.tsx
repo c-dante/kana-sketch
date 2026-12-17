@@ -1,19 +1,22 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { linked, PART_KINDS, words, type Link, type PartKind, type Phrase, type Syllable } from "../quiz/phrases";
+import { highSyllables, linked, PART_KINDS, words, type Link, type PartKind, type Phrase, type Syllable } from "../quiz/phrases";
 
 // A hidden character: shown once revealed, with `state` colouring it; its sound stays masked in the romaji until tapped.
 export type Blank = { index: number; revealed: boolean; state: string; soundMasked: boolean; onRevealSound: () => void };
 
 export type Taps = { parts: number[]; gloss: number[]; tap: (from: "part" | "gloss", index: number) => void };
 
-// Tapping a word or a translation segment highlights it and what it links to; tapping it again, or a new phrase, clears it.
-export function useTaps(phrase: Phrase | undefined): Taps {
+// One highlighted word across a list of phrases: tapping a word or translation segment highlights it and what it links
+// to, tapping it again clears it, and tapping in another phrase moves the highlight there.
+export function useTaps(): (phrase: Phrase) => Taps {
   const [state, setState] = useState<{ phrase?: Phrase; link: Link }>({ link: null });
-  const link = state.phrase === phrase ? state.link : null;
-  const tap = (from: "part" | "gloss", index: number) =>
-    setState({ phrase, link: link?.from === from && link.index === index ? null : { from, index } });
-  return { ...(phrase ? linked(phrase, link) : { parts: [], gloss: [] }), tap };
+  return (phrase) => {
+    const link = state.phrase === phrase ? state.link : null;
+    const tap = (from: "part" | "gloss", index: number) =>
+      setState({ phrase, link: link?.from === from && link.index === index ? null : { from, index } });
+    return { ...linked(phrase, link), tap };
+  };
 }
 
 // Props that make an inline element act as a button.
@@ -46,11 +49,13 @@ function SyllableRomaji({ syllable, blank, hidden }: { syllable: Syllable; blank
   return rt(<span class="romaji-highlight">{syllable.romaji}</span>);
 }
 
-type RubyProps = { phrase: Phrase; romaji?: boolean; blank?: Blank; taps?: Taps; class?: string };
+type RubyProps = { phrase: Phrase; romaji?: boolean; pitch?: boolean; blank?: Blank; taps?: Taps; class?: string };
 
-// The phrase coloured by part, with each syllable's romaji under its kana and an optional hidden character; lines only break between words.
-export function PhraseRuby({ phrase, romaji = true, blank, taps, class: className = "" }: RubyProps) {
+// The phrase coloured by part, with each syllable's romaji under its kana, an optional line over high-pitched kana and
+// an optional hidden character; lines only break between words.
+export function PhraseRuby({ phrase, romaji = true, pitch = false, blank, taps, class: className = "" }: RubyProps) {
   const chars = [...phrase.text];
+  const highs = pitch ? highSyllables(phrase) : new Set<number>();
   return (
     <span class={`phrase-ruby ${className}`} lang="ja">
       {words(phrase).map((word, part) => (
@@ -59,9 +64,11 @@ export function PhraseRuby({ phrase, romaji = true, blank, taps, class: classNam
           <span class={wordClass(word[0]!.kind, taps, part)} {...(taps && tappable(() => taps.tap("part", part)))}>
             {word.map((s) => (
               <ruby>
-                {chars.slice(s.start, s.end).map((char, i) =>
-                  s.start + i === blank?.index ? <span class={`phrase-blank ${blank.state}`}>{blank.revealed ? char : " "}</span> : char,
-                )}
+                <span class={highs.has(s.start) ? "pitch-high" : ""}>
+                  {chars.slice(s.start, s.end).map((char, i) =>
+                    s.start + i === blank?.index ? <span class={`phrase-blank ${blank.state}`}>{blank.revealed ? char : " "}</span> : char,
+                  )}
+                </span>
                 <SyllableRomaji syllable={s} blank={blank} hidden={!romaji} />
               </ruby>
             ))}

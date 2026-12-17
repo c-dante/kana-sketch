@@ -42,7 +42,8 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const [missed, setMissed] = useState<Set<Phrase>>(new Set());
   const [shown, setShown] = useState(NOTHING_SHOWN);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const romajiRule = ROMAJI_RULES[useMemo(() => loadSettings().romaji, [])];
+  const settings = useMemo(loadSettings, []);
+  const romajiRule = ROMAJI_RULES[settings.romaji];
   const voice = useJapaneseVoice();
   const current = queue[0];
   const chars = current ? [...current.text] : [];
@@ -110,6 +111,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         <PhraseRuby
           phrase={current}
           romaji={romajiShown}
+          pitch={settings.pitch === "shown"}
           blank={{
             index: blank,
             revealed: Boolean(picked),

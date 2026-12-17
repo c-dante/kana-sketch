@@ -25,6 +25,14 @@ need to run it once. `dev`, `check` and `build` stop with a reminder if the file
 Every kana in `src/data/hiragana.json` and `src/data/katakana.json` needs at least one stroke. If any are missing, the command names them and
 leaves the existing file unchanged.
 
+## Phrase data
+
+Phrases live in `src/data/phrases.json`. Each part is `[kana, romaji, kind, accent]`, where accent is the mora after
+which the pitch drops, one number per romaji word (`"0"` for none, `"2 4"` for two words). Particles and です may leave
+it out. Accents come from [Kanjium](https://github.com/mifunetoshiro/kanjium) (`data/source_files/raw/accents.txt`,
+CC BY-SA 4.0); polite verb forms drop after ま (わかりま＼せん). Each phrase lists one or more `categories` from
+`CATEGORIES` in `src/quiz/phrases.ts`.
+
 ## Commands
 
 | Command | What it does |

@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { Deck } from "../srs/leitner";
 import { pickChoices } from "./choices";
-import { blankIndex, kanaIn, linked, phraseFrom, phraseQueue, PHRASES, spokenAs, syllables, words, type Phrase } from "./phrases";
+import {
+  blankIndex,
+  CATEGORIES,
+  highSyllables,
+  kanaIn,
+  linked,
+  phraseFrom,
+  phraseQueue,
+  PHRASES,
+  phrasesIn,
+  spokenAs,
+  syllables,
+  words,
+  type Category,
+  type Phrase,
+} from "./phrases";
 
-const SHOWN_AS_IS = new Set(["ー", "ゃ", "ゅ", "ょ", "っ", "ャ", "ュ", "ョ", "ッ"]);
+const SHOWN_AS_IS = new Set(["ー", "ゃ", "ゅ", "ょ", "っ", "ャ", "ュ", "ョ", "ッ", "ェ"]);
 
 const deckOf = (boxes: Record<string, number>): Deck =>
   Object.fromEntries(Object.entries(boxes).map(([char, box]) => [char, { box, due: 0 }]));
@@ -25,6 +40,7 @@ describe("phrases", () => {
     expect(romaji("コーヒー", "koohii")).toEqual(["ko", "o", "hi", "i"]);
     expect(romaji("だいじょうぶ", "daijoubu")).toEqual(["da", "i", "jo", "u", "bu"]);
     expect(romaji("こんにちは", "konnichiwa")).toEqual(["ko", "n", "ni", "chi", "wa"]);
+    expect(romaji("チェックイン", "chekkuin")).toEqual(["che", "k", "ku", "i", "n"]);
     expect(() => romaji("これ", "kare")).toThrow(/doesn't line up/);
     const once = phraseFrom({ meaning: "", parts: [["もう", "mou", "adverb"], ["おねがいします", "onegai shimasu", "expression"]] });
     expect(words(once).map((w) => w.map((s) => s.romaji).join(""))).toEqual(["mou", "onegaishimasu"]);
@@ -71,5 +87,31 @@ describe("phrases", () => {
     const queue = phraseQueue(deck, 3).map((p) => p.text);
     expect(queue[0]).toBe("これをください");
     expect(queue).toHaveLength(3);
+  });
+
+  it("belong to at least one known category, and queue only from the chosen one", () => {
+    for (const p of PHRASES) expect(p.categories.length, p.text).toBeGreaterThan(0);
+    for (const category of Object.keys(CATEGORIES) as Category[]) {
+      expect(phrasesIn(category).length, category).toBeGreaterThan(0);
+      for (const p of phraseQueue({}, 100, category)) expect(p.categories).toContain(category);
+    }
+    expect(() => phraseFrom({ meaning: "Hi", categories: ["shopping"], parts: [] })).toThrow(/unknown category "shopping"/);
+  });
+
+  it("mark high pitch by Tokyo rules, with particles and です carrying on the word before", () => {
+    const highs = (parts: string[][]) => {
+      const p = phraseFrom({ meaning: "", parts });
+      return syllables(p).map((s) => (highSyllables(p).has(s.start) ? "H" : "L")).join("");
+    };
+    expect(highs([["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]])).toBe("LHH" + "LHHL");
+    expect(highs([["これ", "kore", "noun", "0"], ["です", "desu", "copula", "1"]])).toBe("LHHL");
+    expect(highs([["いくら", "ikura", "noun", "1"], ["です", "desu", "copula", "1"], ["か", "ka", "particle"]])).toBe("HLLLLL");
+    expect(highs([["ありがとうございます", "arigatou gozaimasu", "expression", "2 4"]])).toBe("LHLLL" + "LHHHL");
+    expect(highs([["こんにちは", "konnichiwa", "expression", "5"]])).toBe("LHHHH");
+    expect(() => highs([["おねがいします", "onegai shimasu", "expression", "0"]])).toThrow(/needs 2 accent/);
+    expect(() => highs([["これ", "kore", "noun"]])).toThrow(/needs 1 accent/);
+    expect(() => highs([["これ", "kore", "noun", "3"]])).toThrow(/only 2/);
+    expect(() => highs([["これ", "kore", "noun", "high"]])).toThrow(/whole number/);
+    for (const p of PHRASES) expect(() => highSyllables(p), p.text).not.toThrow();
   });
 });
