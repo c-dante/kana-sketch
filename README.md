@@ -66,6 +66,41 @@ fixes one, its test fails with a reminder to remove it from the list.
 
 Neither the endpoint nor `grader.html` is part of the production build.
 
+### Stroke order
+
+Wrong stroke order is corrected the way a teacher watching would: stop at once, show the right stroke, carry on. It
+doesn't count toward failing a review (`failingMistakes` in `src/stats/stats.ts`), but Stats still records it as an
+order mistake.
+
+- A stroke that matches a later one, like the long stroke of サ drawn second, is wiped as soon as it's drawn.
+- Two strokes drawn the wrong way round are caught when the second one shows it, since a lone bar of ヲ fits stroke 1
+  or 2. `withOrderCheck` in `src/stroke/order.ts` checks whether this stroke and the previous one each pass in the
+  other's place; if so, both are wiped. Only neighbouring strokes are checked.
+- After either, the pad animates the stroke to draw next and keeps it as an orange hint until it's drawn.
+
+Other options we considered, in case feedback asks to revisit:
+
+- **Accept out-of-order strokes, note the order at the end.** Match every drawn stroke to its best guide stroke and
+  grade the drawing in that order. Least interrupting, but it lets wrong order through, and the grader input and saved
+  examples would have to record which guide stroke each attempt matched.
+- **Fail the first stroke when it also looks like a later one.** Can't tell for strokes that look alike, like the bars
+  of ヲ, without using where the stroke sits on the guide, which only means something in trace mode.
+- **Count order mistakes toward failing a review, as before.** Strict, and one slip could fail an otherwise good card.
+
+## Feedback
+
+**Send feedback** at the bottom of Home posts `{ message, kind, contact?, diagnostics?, drawing? }` to `/feedback`, the
+contract in `src/feedback.ts`. **Report grading** under the drawing pad opens the same form with the pad's drawing
+attached, in the shape of a saved example. Production builds send it to the URL in `VITE_FEEDBACK_URL`, set in the
+deploy workflow; a build without it hides both links.
+
+Under `pnpm dev`, the dev server stands in for the backend, so the Worker isn't needed: it checks each report the same
+way, saves it as a JSON file in `feedback/`, which git ignores, and adds any drawing to `examples/` with the message as
+its note, ready to label in `/grader.html`.
+
+`pnpm feedback:pull` copies drawings reported in production into `examples/` the same way. It reads the feedback KV
+through wrangler in the private `kana-sketch-feedback/` checkout, and skips reports it has already pulled.
+
 ## Releasing
 
 Bump `version` in `package.json` and add a matching entry at the top of [`CHANGELOG.md`](CHANGELOG.md), written for

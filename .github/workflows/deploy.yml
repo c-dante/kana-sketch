@@ -32,6 +32,8 @@ jobs:
       - run: pnpm strokes
       - run: pnpm check
       - run: pnpm build
+        env:
+          VITE_FEEDBACK_URL: https://kana-sketch-feedback.c-dante-federici.workers.dev
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

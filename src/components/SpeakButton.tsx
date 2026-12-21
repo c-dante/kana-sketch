@@ -1,31 +1,30 @@
 import { useEffect } from "preact/hooks";
 import { SCRIPT_LABELS, type Kana } from "../data/kana";
-import { speak, useJapaneseVoice } from "../speech";
+import { speak, useSpeaker } from "../speech";
 
 type Props = { kana: Kana; playKey?: number };
 
 // Romaji and script prompt that pronounces the kana, auto-playing whenever the kana or playKey changes.
 export function SpeakButton({ kana, playKey = 0 }: Props) {
-  const voice = useJapaneseVoice();
+  const speaker = useSpeaker(`Hear ${kana.romaji}`);
 
   useEffect(() => {
-    if (voice) speak(kana.char);
-  }, [kana.char, voice, playKey]);
+    if (speaker.state === "ready") speak(kana.char);
+  }, [kana.char, speaker.state, playKey]);
 
-  const muted = voice === false;
   return (
     <div class="prompt">
       <button
         class="romaji"
-        onClick={() => speak(kana.char)}
-        disabled={muted}
-        title={muted ? "No Japanese voice is installed for this browser" : `Hear ${kana.romaji}`}
-        aria-label={muted ? `${kana.romaji} (no Japanese voice available)` : `Hear ${kana.romaji}`}
+        onClick={() => speaker.press(kana.char)}
+        disabled={speaker.disabled}
+        title={speaker.title}
+        aria-label={speaker.muted ? `${kana.romaji} (${speaker.title})` : speaker.title}
       >
-        {kana.romaji} <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+        {kana.romaji} <span aria-hidden="true">{speaker.icon}</span>
       </button>
       <span class="script-badge">{SCRIPT_LABELS[kana.script]}</span>
-      {muted && <p class="hint small">No Japanese voice found in this browser, so audio is off.</p>}
+      {speaker.state === "missing" && <p class="hint small">No Japanese voice found in this browser, so audio is off.</p>}
     </div>
   );
 }

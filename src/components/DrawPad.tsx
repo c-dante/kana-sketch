@@ -1,7 +1,9 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { diacriticsOf, type Kana } from "../data/kana";
-import { saveExample, type StrokeAttempt } from "../examples";
+import { compactDrawing, saveExample, type PadDrawing, type StrokeAttempt } from "../examples";
+import { feedbackEnabled } from "../feedback-client";
+import { OpenOverlay } from "../navigation";
 import { emptyTally, type MistakeTally } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
 import type { Grader, Judgement, Note } from "../stroke/grader";
@@ -32,17 +34,21 @@ const COLORS = {
 type Feedback = { note: Note; stroke: Point[]; rejected?: boolean };
 
 // What a rejected stroke does. retry: it's wiped and drawn again, as in lessons and reviews. keep: it stays, marked,
-// strokes past the character's count are kept ungraded, and the pad can be cleared after finishing.
-export type MistakePolicy = "retry" | "keep";
+// strokes past the character's count are kept ungraded, and the pad can be cleared after finishing. redraw: wiped like
+// retry, but the pad stays open after finishing, for the Settings demo.
+export type MistakePolicy = "retry" | "keep" | "redraw";
 
 const POLICIES: Record<MistakePolicy, { keepRejected: boolean; lockWhenFinished: boolean }> = {
   retry: { keepRejected: false, lockWhenFinished: true },
   keep: { keepRejected: true, lockWhenFinished: false },
+  redraw: { keepRejected: false, lockWhenFinished: false },
 };
 
 type View = {
   inked: Point[][];
   rejected: Point[] | null;
+  // Accepted strokes taken back because the rejected one showed they were out of order, drawn as rejected too.
+  rewound: Point[][];
   judgement: Judgement | null;
   notes: Feedback[];
   finished: boolean;
@@ -112,6 +118,7 @@ function paint(canvas: HTMLCanvasElement, kana: Kana, view: View, drawing: Point
     ctx.stroke(new Path2D(next));
   }
   view.inked.forEach((points) => strokePolyline(ctx, points, COLORS.ink));
+  view.rewound.forEach((points) => strokePolyline(ctx, points, COLORS.rejected));
   if (view.rejected) strokePolyline(ctx, view.rejected, COLORS.rejected);
   if (drawing) strokePolyline(ctx, drawing, COLORS.ink);
 
@@ -165,6 +172,7 @@ function startingPoint(grader: Grader, ink: Point[][], kana: Kana) {
 function attemptFrom(grader: Grader, index: number, points: Point[], judgement: Judgement, keptIfRejected: boolean): StrokeAttempt {
   const attempt: StrokeAttempt = { expectedStroke: index, verdict: judgement.ok ? "ok" : judgement.reason, grader: grader.id, points };
   if (!judgement.ok && keptIfRejected) attempt.kept = true;
+  if (!judgement.ok && judgement.rewind && !keptIfRejected) attempt.rewind = judgement.rewind;
   return attempt;
 }
 
@@ -172,6 +180,7 @@ function attemptFrom(grader: Grader, index: number, points: Point[], judgement: 
 // and, once revealed, the stroke animation played over the learner's ink.
 export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGrader, mistakes: mistakePolicy = "retry", initialInk = [], onInk, children }: Props) {
   const policy = POLICIES[mistakePolicy];
+  const openOverlay = useContext(OpenOverlay);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef<Point[] | null>(null);
   const [chosenGrader, setGrader] = useState(activeGrader);
@@ -181,6 +190,9 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
   const [mistakes, setMistakes] = useState<MistakeTally>(start.mistakes);
   const [failsOnStroke, setFailsOnStroke] = useState(0);
   const [rejected, setRejected] = useState<Point[] | null>(null);
+  const [rewound, setRewound] = useState<Point[][]>([]);
+  // The stroke to draw next, animated over the pad after a stroke-order slip, as a teacher would show it.
+  const [orderDemo, setOrderDemo] = useState<{ stroke: number; run: number } | null>(null);
   const [judgement, setJudgement] = useState<Judgement | null>(null);
   const [notes, setNotes] = useState<Feedback[]>(start.notes);
   const [demoRun, setDemoRun] = useState(0);
@@ -193,7 +205,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
   const finished = inked.length >= kana.strokes.length;
   const locked = (finished && policy.lockWhenFinished) || revealed;
   const guideShown = guide && guidePlayed;
-  const view: View = { inked, rejected, judgement, notes, finished, showHint: !locked && (guideShown || failsOnStroke >= FAILS_BEFORE_HINT) };
+  const view: View = { inked, rejected, rewound, judgement, notes, finished, showHint:!locked && (guideShown || failsOnStroke >= FAILS_BEFORE_HINT) };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -216,7 +228,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     return () => observer.disconnect();
   }, []);
 
-  useEffect(repaint, [inked, rejected, judgement, notes, view.showHint, kana]);
+  useEffect(repaint, [inked, rejected, rewound, judgement, notes, view.showHint, kana]);
 
   useEffect(() => onInk?.(inked), [inked]);
 
@@ -247,6 +259,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     (event.currentTarget as HTMLCanvasElement).setPointerCapture(event.pointerId);
     drawingRef.current = [toUnits(event)];
     setRejected(null);
+    setRewound([]);
     repaint();
   };
 
@@ -269,12 +282,19 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     const tally = { ...mistakes, [result.reason]: mistakes[result.reason] + 1 };
     setMistakes(tally);
     if (policy.keepRejected) return accept(drawn, result.notes, tally, true);
-    setFailsOnStroke(failsOnStroke + 1);
     setRejected(drawn);
+    if (result.reason !== "order") return setFailsOnStroke(failsOnStroke + 1);
+    const kept = inked.slice(0, inked.length - (result.rewind ?? 0));
+    const taken = inked.slice(kept.length);
+    setInked(kept);
+    setNotes(notes.filter((f) => !taken.includes(f.stroke)));
+    setRewound(taken);
+    setFailsOnStroke(FAILS_BEFORE_HINT);
+    setOrderDemo({ stroke: kept.length, run: (orderDemo?.run ?? 0) + 1 });
   };
 
-  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally, failed = false) => {
-    const nowInked = [...inked, drawn];
+  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally, failed = false, before = inked) => {
+    const nowInked = [...before, drawn];
     const nowNotes = [...notes, ...strokeNotes.map((note) => ({ note, stroke: drawn, rejected: failed }))];
     setInked(nowInked);
     setNotes(nowNotes);
@@ -282,7 +302,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (nowInked.length === kana.strokes.length) onDone(tally, nowNotes.map((f) => f.note));
   };
 
-  // The learner says the grader got it wrong: take the stroke as drawn and drop the mistake it cost.
+  // The learner says the grader got it wrong: take the stroke as drawn, put back any strokes it took back, and drop the mistake it cost.
   const overrule = () => {
     if (!rejected || !judgement || judgement.ok) return;
     const attempt = attemptsRef.current.at(-1);
@@ -290,8 +310,10 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     const tally = { ...mistakes, [judgement.reason]: mistakes[judgement.reason] - 1 };
     setMistakes(tally);
     setRejected(null);
+    setRewound([]);
+    setOrderDemo(null);
     setJudgement(null);
-    accept(rejected, [], tally);
+    accept(rejected, [], tally, false, [...inked, ...rewound]);
   };
 
   // Clearing keeps the mistakes already made, unless mistakes are kept on the pad, where clearing starts over.
@@ -300,10 +322,19 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (policy.keepRejected) setMistakes(emptyTally());
     setInked([]);
     setRejected(null);
+    setRewound([]);
+    setOrderDemo(null);
     setFailsOnStroke(0);
     setJudgement(null);
     setNotes([]);
     setSaveStatus(null);
+  };
+
+  const drawing = (): PadDrawing => ({ char: kana.char, mode: guide ? "trace" : "recall", attempts: attemptsRef.current, references });
+
+  const report = () => {
+    if (attemptsRef.current.length === 0) return setSaveStatus("Draw the kana first, then report how it was graded.");
+    openOverlay({ name: "feedback", drawing: compactDrawing(drawing()) });
   };
 
   const save = async () => {
@@ -312,13 +343,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (note === null) return setSaveStatus("Save cancelled.");
     setSaveStatus("Saving…");
     try {
-      const file = await saveExample({
-        char: kana.char,
-        mode: guide ? "trace" : "recall",
-        note,
-        attempts: attemptsRef.current,
-        references,
-      });
+      const file = await saveExample({ ...drawing(), note });
       setSaveStatus(`Saved ${file}`);
     } catch (error) {
       setSaveStatus(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -342,6 +367,15 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
           }}
         />
         {revealed && <StrokeAnimation key={demoRun} kana={kana} class="pad-reveal" />}
+        {orderDemo && !revealed && (
+          <StrokeAnimation
+            key={`order-${orderDemo.run}`}
+            kana={kana}
+            only={orderDemo.stroke}
+            class="pad-reveal"
+            onFinished={() => setOrderDemo(null)}
+          />
+        )}
       </div>
       {(!revealed || notes.length > 0) && (
         <p class={`pad-feedback ${judgement && !judgement.ok ? "is-error" : ""}`} aria-live="polite">
@@ -370,6 +404,11 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
               setDemoRun(demoRun + 1);
             }}
           />
+        )}
+        {feedbackEnabled && !fixedGrader && (
+          <button class="link" onClick={report}>
+            Report grading
+          </button>
         )}
         {import.meta.env.DEV && (
           <button class="link" onClick={save}>

@@ -12,10 +12,19 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - New: pitch accent in phrases. A line over the kana marks where your voice goes high.
 - New: phrase categories. Practise basics, konbini, restaurant, travel, transit or sightseeing phrases.
 - 54 new phrases, including how to order food.
+- New: turn audio off, or pick a different Japanese voice, in Settings.
+- Stroke order is taught, not failed: draw strokes out of order and the pad wipes them, shows the stroke that comes
+  next, and lets you carry on. It no longer counts against you in reviews.
+- New: send feedback from the bottom of Home, or tap "Report grading" under the drawing pad to send a drawing that
+  was graded wrong.
 
 ### Details
 
+- The missing kana in a phrase is a box, so it doesn't look like a pitch line.
+- On-device voices are picked before online and robotic ones.
+- With audio off, the 🔇 button opens Settings, and going back returns you to where you were.
 - Settings: show or hide pitch accent.
+- Settings: the stroke checker demo can keep wrong strokes on the pad or make you redraw them, as lessons do.
 - The Phrases tab remembers the category you picked.
 - Only one tapped word stays highlighted in the phrase list.
 

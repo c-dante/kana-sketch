@@ -7,7 +7,9 @@ import { importCodeFrom } from "./profile/transfer";
 import { WhatsNew } from "./components/WhatsNew";
 import { whatsNew } from "./changelog";
 import { Changelog } from "./screens/Changelog";
+import { Feedback } from "./screens/Feedback";
 import { Flashcards } from "./screens/Flashcards";
+import { OpenOverlay, type Overlay } from "./navigation";
 import { openPage, phraseFilter, type Page } from "./pages";
 import { Home } from "./screens/Home";
 import { Phrases } from "./screens/Phrases";
@@ -34,7 +36,6 @@ type Screen =
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
-  | { name: "settings" }
   | { name: "changelog" }
   | { name: "import"; code: string };
 
@@ -65,6 +66,8 @@ export function App() {
   const [unseen, setUnseen] = useState(() => unseenReleases(profile));
   const [page, setPage] = useState<Page>(openPage.load);
   const [filter, setFilter] = useState<PhraseFilter>(phraseFilter.load);
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const closeOverlay = () => setOverlay(null);
 
   const popup = unseen.length > 0 && (
     <WhatsNew
@@ -97,10 +100,12 @@ export function App() {
     setScreen({ name: "review", title: scopedTitle("Sketch", script), queue: pickLearned(script), scheduled: false });
 
   return (
-    <>
+    <OpenOverlay.Provider value={setOverlay}>
       {popup}
-      {renderScreen()}
-    </>
+      <div style={{ display: overlay ? "none" : "contents" }}>{renderScreen()}</div>
+      {overlay?.name === "settings" && <Settings onExit={closeOverlay} />}
+      {overlay?.name === "feedback" && <Feedback drawing={overlay.drawing} onExit={closeOverlay} />}
+    </OpenOverlay.Provider>
   );
 
   function renderScreen() {
@@ -132,8 +137,9 @@ export function App() {
             onStats={() => setScreen({ name: "stats" })}
             onTransfer={() => setScreen({ name: "transfer" })}
             onTips={() => setScreen({ name: "tips" })}
-            onSettings={() => setScreen({ name: "settings" })}
+            onSettings={() => setOverlay({ name: "settings" })}
             onChangelog={() => setScreen({ name: "changelog" })}
+            onFeedback={() => setOverlay({ name: "feedback" })}
           />
         );
       case "lesson":
@@ -189,8 +195,6 @@ export function App() {
         return <Stats profile={profile} onExit={goHome} />;
       case "tips":
         return <Tips onExit={goHome} />;
-      case "settings":
-        return <Settings onExit={goHome} />;
       case "changelog":
         return <Changelog onExit={goHome} />;
       case "transfer":

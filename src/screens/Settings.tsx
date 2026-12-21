@@ -4,13 +4,16 @@ import { StrokeAnimation } from "../components/StrokeDemo";
 import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
 import { PHRASES } from "../quiz/phrases";
+import { speak, useJapaneseVoices } from "../speech";
 import {
+  AUDIO_MODES,
   HANDS,
   PITCH_MODES,
   ROMAJI_MODES,
   TRACE_SPEEDS,
   loadSettings,
   saveSettings,
+  type AudioMode,
   type Hand,
   type PitchMode,
   type RomajiMode,
@@ -21,6 +24,32 @@ import { DEFAULT_GRADER, GRADERS, graderById } from "../stroke/graders";
 const PREVIEW = kanaFor("あ");
 
 const PITCH_PREVIEW = PHRASES.find((p) => p.text === "ありがとうございます")!;
+
+// Pick which installed Japanese voice speaks, and try it.
+function VoicePicker({ voice, onChange }: { voice: string; onChange: (voice: string) => void }) {
+  const voices = useJapaneseVoices();
+  if (voices === null) return <p class="hint small">Looking for Japanese voices…</p>;
+  if (voices.length === 0) return <p class="hint small">No Japanese voice found in this browser, so there's nothing to play.</p>;
+  return (
+    <>
+      <div class="actions">
+        <select class="voice-select" aria-label="Voice" value={voices.some((v) => v.voiceURI === voice) ? voice : ""} onChange={(e) => onChange(e.currentTarget.value)}>
+          <option value="">Automatic ({voices[0]!.name})</option>
+          {voices.map((v) => (
+            <option value={v.voiceURI}>
+              {v.name}
+              {v.localService ? "" : " (online)"}
+            </option>
+          ))}
+        </select>
+        <button onClick={() => speak("こんにちは")}>
+          <span aria-hidden="true">🔊</span> Test
+        </button>
+      </div>
+      <p class="hint small">Hear beeps or the wrong language? Try another voice, or turn audio off.</p>
+    </>
+  );
+}
 
 // Preferences that change how the app plays, saved on this device.
 export function Settings({ onExit }: { onExit: () => void }) {
@@ -41,7 +70,7 @@ export function Settings({ onExit }: { onExit: () => void }) {
     <section class="screen">
       <header class="screen-header">
         <button class="link" onClick={onExit}>
-          ← Home
+          ← Back
         </button>
         <span class="step-label">Settings</span>
       </header>
@@ -112,6 +141,22 @@ export function Settings({ onExit }: { onExit: () => void }) {
       <p class="pitch-preview">
         <PhraseRuby phrase={PITCH_PREVIEW} pitch={settings.pitch === "shown"} />
       </p>
+
+      <h2 class="section-title">Audio</h2>
+      <p class="hint">Reads kana and phrases aloud with your browser's Japanese voice.</p>
+      <div class="actions" role="radiogroup" aria-label="Audio">
+        {(Object.keys(AUDIO_MODES) as AudioMode[]).map((audio) => (
+          <button
+            role="radio"
+            aria-checked={settings.audio === audio}
+            class={settings.audio === audio ? "primary" : ""}
+            onClick={() => change({ ...settings, audio })}
+          >
+            {AUDIO_MODES[audio].label}
+          </button>
+        ))}
+      </div>
+      {settings.audio === "on" && <VoicePicker voice={settings.voice} onChange={(voice) => change({ ...settings, voice })} />}
 
       <h2 class="section-title">Stroke checking</h2>
       <p class="hint">How each stroke you write is judged. Pick one and trace below to feel the difference.</p>

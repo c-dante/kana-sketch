@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { DrawPad } from "../components/DrawPad";
 import { SpeakButton } from "../components/SpeakButton";
 import { kanaFor, type Kana } from "../data/kana";
-import { totalMistakes, type MistakeTally } from "../stats/stats";
+import { failingMistakes, type MistakeTally } from "../stats/stats";
 
 export const PASS_MAX_MISTAKES = 1;
 
@@ -65,7 +65,7 @@ export function Review({ title, initialQueue, next, onGrade, exitWhenDone = fals
   };
 
   const judge = (tally: MistakeTally) => {
-    const mistakes = totalMistakes(tally);
+    const mistakes = failingMistakes(tally);
     const remembered = mistakes <= PASS_MAX_MISTAKES;
     const relearning = phase.name === "recall";
     if (!relearning) {

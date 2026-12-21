@@ -2,3 +2,5 @@ node_modules
 dist
 src/data/strokes.json
 examples/*
+kana-sketch-feedback/
+feedback/

@@ -4,7 +4,7 @@ import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { blankIndex, needsHint, spokenAs, type Phrase } from "../quiz/phrases";
 import { loadSettings, type RomajiMode } from "../settings";
-import { speak, useJapaneseVoice } from "../speech";
+import { speak, useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
 
 type Props = {
@@ -44,7 +44,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const [unlocked, setUnlocked] = useState<string | null>(null);
   const settings = useMemo(loadSettings, []);
   const romajiRule = ROMAJI_RULES[settings.romaji];
-  const voice = useJapaneseVoice();
+  const speaker = useSpeaker("Hear the phrase");
   const current = queue[0];
   const chars = current ? [...current.text] : [];
   const blank = useMemo(() => (current ? blankIndex(current, deck) : 0), [card]);
@@ -125,12 +125,12 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       <div class="phrase-tools">
         <button
           class="icon-button"
-          onClick={() => speak(current.text)}
-          disabled={!voice}
-          aria-label={voice ? "Hear the phrase" : "No Japanese voice available"}
-          title={voice ? "Hear the phrase" : "No Japanese voice is installed for this browser"}
+          onClick={() => speaker.press(current.text)}
+          disabled={speaker.disabled}
+          aria-label={speaker.title}
+          title={speaker.title}
         >
-          <span aria-hidden="true">{voice ? "🔊" : "🔇"}</span>
+          <span aria-hidden="true">{speaker.icon}</span>
         </button>
         {romajiRule.canAsk && (
           <button class="icon-button" aria-pressed={romajiShown} disabled={Boolean(picked)} onClick={() => toggle("romaji")} title="Show the romaji">

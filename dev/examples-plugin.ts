@@ -1,25 +1,12 @@
-import { mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, replayAttempts, type DrawingExample, type SavedExample } from "../src/examples";
+import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, type DrawingExample, type SavedExample } from "../src/examples.ts";
+import { addExample, EXAMPLES_DIR, readExamples, replayError, writeExample } from "./examples-store.ts";
+import { readBody, RequestError } from "./http.ts";
 
-const EXAMPLES_DIR = "examples";
 const MAX_BODY_BYTES = 1_000_000;
-
-class RequestError extends Error {}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let body = "";
-    req.on("data", (chunk: Buffer) => {
-      body += chunk;
-      if (body.length > MAX_BODY_BYTES) reject(new RequestError(`Body exceeds ${MAX_BODY_BYTES} bytes`));
-    });
-    req.on("end", () => resolve(body));
-    req.on("error", reject);
-  });
-}
 
 function validateExample(value: unknown): Omit<DrawingExample, "id"> {
   const example = value as Partial<DrawingExample> | null;
@@ -78,15 +65,10 @@ export function examplesPlugin(): Plugin {
     apply: "serve",
     configureServer(server) {
       const dir = join(server.config.root, EXAMPLES_DIR);
-      const write = (file: string, example: DrawingExample) =>
-        writeFile(join(dir, file), JSON.stringify(example, null, 1) + "\n");
+      const write = (file: string, example: DrawingExample) => writeExample(dir, file, example);
 
-      const readAll = async (): Promise<SavedExample[]> => {
-        const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith(".json"));
-        return Promise.all(
-          files.map(async (file) => ({ file, example: validateSaved(file, JSON.parse(await readFile(join(dir, file), "utf8"))) })),
-        );
-      };
+      const readAll = async (): Promise<SavedExample[]> =>
+        (await readExamples(dir)).map(({ file, example }) => ({ file, example: validateSaved(file, example) }));
       const readOne = async (req: IncomingMessage) => {
         const file = exampleFileName(req.url ?? "");
         const text = await readFile(join(dir, file), "utf8").catch(() => {
@@ -97,19 +79,11 @@ export function examplesPlugin(): Plugin {
 
       const routes: Record<string, (req: IncomingMessage, res: ServerResponse) => Promise<void>> = {
         async POST(req, res) {
-          const drawing = validateExample(JSON.parse(await readBody(req)));
-          try {
-            replayAttempts({ id: 0, ...drawing });
-          } catch (error) {
-            throw new RequestError(
-              `${error instanceof Error ? error.message : error}. The page probably reloaded mid-character; clear the pad and draw it again`,
-            );
-          }
-          const id = Math.max(0, ...(await readAll()).map((saved) => saved.example.id)) + 1;
-          const file = `${new Date().toISOString().replace(/[:.]/g, "-")}-${drawing.char}.json`;
-          await mkdir(dir, { recursive: true });
-          await write(file, { id, ...drawing });
-          sendJson(res, { file: `${EXAMPLES_DIR}/${file}` });
+          const drawing = validateExample(JSON.parse(await readBody(req, MAX_BODY_BYTES)));
+          const unreplayable = replayError(drawing);
+          if (unreplayable)
+            throw new RequestError(`${unreplayable}. The page probably reloaded mid-character; clear the pad and draw it again`);
+          sendJson(res, { file: `${EXAMPLES_DIR}/${await addExample(dir, drawing)}` });
         },
 
         async GET(_req, res) {
@@ -118,7 +92,7 @@ export function examplesPlugin(): Plugin {
 
         async PUT(req, res) {
           const { file, example } = await readOne(req);
-          const body = JSON.parse(await readBody(req)) as unknown;
+          const body = JSON.parse(await readBody(req, MAX_BODY_BYTES)) as unknown;
           if (typeof body !== "object" || body === null)
             throw new RequestError("Send a JSON object: { note }, { addressed } or { attempt, label }");
           applyChange(example, body as Record<string, unknown>);
@@ -142,7 +116,7 @@ export function examplesPlugin(): Plugin {
         try {
           await route(req, res);
         } catch (error) {
-          res.statusCode = error instanceof RequestError || error instanceof SyntaxError ? 400 : 500;
+          res.statusCode = error instanceof RequestError ? error.status : error instanceof SyntaxError ? 400 : 500;
           res.end(error instanceof Error ? error.message : String(error));
         }
       });

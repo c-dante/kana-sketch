@@ -33,4 +33,15 @@ describe("replaying saved attempts", () => {
     );
     expect(replayed[1]!.input.accepted).toEqual([]);
   });
+
+  it("takes back the strokes an out-of-order stroke rewound, so the redraw starts from there", () => {
+    const replayed = replayAttempts(
+      example([
+        { expectedStroke: 0, verdict: "ok", points: dot(2) },
+        { expectedStroke: 1, verdict: "order", points: dot(1), rewind: 1 },
+        { expectedStroke: 0, verdict: "ok", points: dot(1) },
+      ]),
+    );
+    expect(replayed[2]!.input.accepted).toEqual([]);
+  });
 });

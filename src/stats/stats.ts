@@ -19,6 +19,9 @@ export const emptyTally = (): MistakeTally => ({ order: 0, direction: 0, positio
 
 export const totalMistakes = (tally: MistakeTally) => MISTAKE_REASONS.reduce((sum, r) => sum + tally[r], 0);
 
+// Mistakes that count against passing a review. Order slips are corrected on the pad instead; see README "Stroke order".
+export const failingMistakes = (tally: MistakeTally) => totalMistakes(tally) - tally.order;
+
 const emptyCharStats = (): CharStats => ({
   drawn: 0,
   clean: 0,

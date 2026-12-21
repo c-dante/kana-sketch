@@ -80,7 +80,11 @@ describe("structure grader", () => {
   });
 
   it("flags drawing a later stroke first", () => {
-    expect(judge(vertical, [], cross)).toMatchObject({ ok: false, reason: "order" });
+    expect(judge(vertical, [], cross)).toMatchObject({
+      ok: false,
+      reason: "order",
+      notes: [{ message: "That's stroke 2. Draw stroke 1 first; it starts at the circle." }],
+    });
   });
 
   withExample("2026-12-11T02-20-21-370Z-の.json")("passes the saved の but notes its open top and its angular right side", () => {

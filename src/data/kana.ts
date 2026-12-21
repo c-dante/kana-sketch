@@ -1,6 +1,6 @@
-import hiraganaList from "./hiragana.json";
-import katakanaList from "./katakana.json";
-import strokeData from "./strokes.json";
+import hiraganaList from "./hiragana.json" with { type: "json" };
+import katakanaList from "./katakana.json" with { type: "json" };
+import strokeData from "./strokes.json" with { type: "json" };
 import type { Diacritics } from "../stroke/grader";
 
 export type Script = "hiragana" | "katakana";

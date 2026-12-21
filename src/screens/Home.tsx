@@ -6,6 +6,7 @@ import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
 import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
 import { loadSettings } from "../settings";
 import type { Deck } from "../srs/leitner";
+import { feedbackEnabled } from "../feedback-client";
 import { APP_COMMIT, APP_VERSION } from "../version";
 
 type Props = {
@@ -27,6 +28,7 @@ type Props = {
   onTips: () => void;
   onSettings: () => void;
   onChangelog: () => void;
+  onFeedback: () => void;
 };
 
 const GRID_SECTIONS: { label: string; keep: (kana: Kana) => boolean }[] = [
@@ -131,7 +133,7 @@ function phrasesView({ filter, onFilter, onPhrases }: Props): PageView {
 
 // Dashboard: the scheduled review and flash cards for every learned character on top, then the open tab's own learning.
 export function Home(props: Props) {
-  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onSettings, onChangelog } = props;
+  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onSettings, onChangelog, onFeedback } = props;
   const hasLearned = Object.keys(deck).length > 0;
   const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
   return (
@@ -173,6 +175,14 @@ export function Home(props: Props) {
           <button class="link" onClick={onChangelog}>
             What's new
           </button>
+          {feedbackEnabled && (
+            <>
+              {" · "}
+              <button class="link" onClick={onFeedback}>
+                Send feedback
+              </button>
+            </>
+          )}
         </p>
         <p>
           Enjoying Kana Sketch?{" "}

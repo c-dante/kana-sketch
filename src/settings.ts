@@ -24,40 +24,57 @@ export const PITCH_MODES = {
   hidden: { label: "Hide" },
 } as const;
 
+export const AUDIO_MODES = {
+  on: { label: "On" },
+  off: { label: "Off" },
+} as const;
+
 export type TraceSpeed = keyof typeof TRACE_SPEEDS;
 
 export type RomajiMode = keyof typeof ROMAJI_MODES;
 
 export type PitchMode = keyof typeof PITCH_MODES;
 
+export type AudioMode = keyof typeof AUDIO_MODES;
+
 export type Hand = keyof typeof HANDS;
 
-export type Settings = { traceSpeed: TraceSpeed; hand: Hand; grader: string; romaji: RomajiMode; pitch: PitchMode };
+// `voice` is a speech voice's voiceURI, or "" to let the app pick.
+export type Settings = { traceSpeed: TraceSpeed; hand: Hand; grader: string; romaji: RomajiMode; pitch: PitchMode; audio: AudioMode; voice: string };
 
-const DEFAULTS: Settings = { traceSpeed: "normal", hand: "right", grader: DEFAULT_GRADER.id, romaji: "afterAnswer", pitch: "shown" };
-
-const CHOICES: { [K in keyof Settings]: Record<Settings[K], unknown> } = {
-  traceSpeed: TRACE_SPEEDS,
-  hand: HANDS,
-  grader: Object.fromEntries(GRADERS.map((g) => [g.id, g])),
-  romaji: ROMAJI_MODES,
-  pitch: PITCH_MODES,
+const DEFAULTS: Settings = {
+  traceSpeed: "normal",
+  hand: "right",
+  grader: DEFAULT_GRADER.id,
+  romaji: "afterAnswer",
+  pitch: "shown",
+  audio: "on",
+  voice: "",
 };
 
-const valid = <K extends keyof Settings>(key: K, value: unknown): value is Settings[K] =>
-  typeof value === "string" && value in CHOICES[key];
+const oneOf = (choices: Record<string, unknown>) => ({
+  check: (value: unknown) => typeof value === "string" && value in choices,
+  expected: `one of ${Object.keys(choices).join(", ")}`,
+});
+
+// Which values each setting accepts; voices differ per device, so any voice id is kept.
+const RULES: { [K in keyof Settings]: { check: (value: unknown) => boolean; expected: string } } = {
+  traceSpeed: oneOf(TRACE_SPEEDS),
+  hand: oneOf(HANDS),
+  grader: oneOf(Object.fromEntries(GRADERS.map((g) => [g.id, g]))),
+  romaji: oneOf(ROMAJI_MODES),
+  pitch: oneOf(PITCH_MODES),
+  audio: oneOf(AUDIO_MODES),
+  voice: { check: (value) => typeof value === "string", expected: "a voice id, or empty" },
+};
+
+const KEYS = Object.keys(RULES) as (keyof Settings)[];
 
 // Saved preferences, falling back to the defaults for anything missing or unrecognised.
 export function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Record<keyof Settings, unknown>>;
-    return {
-      traceSpeed: valid("traceSpeed", saved.traceSpeed) ? saved.traceSpeed : DEFAULTS.traceSpeed,
-      hand: valid("hand", saved.hand) ? saved.hand : DEFAULTS.hand,
-      grader: valid("grader", saved.grader) ? saved.grader : DEFAULTS.grader,
-      romaji: valid("romaji", saved.romaji) ? saved.romaji : DEFAULTS.romaji,
-      pitch: valid("pitch", saved.pitch) ? saved.pitch : DEFAULTS.pitch,
-    };
+    return Object.fromEntries(KEYS.map((key) => [key, RULES[key].check(saved[key]) ? saved[key] : DEFAULTS[key]])) as Settings;
   } catch {
     return DEFAULTS;
   }
@@ -72,9 +89,8 @@ export function applySettings(settings: Settings) {
 }
 
 export function saveSettings(settings: Settings) {
-  for (const key of Object.keys(CHOICES) as (keyof Settings)[])
-    if (!valid(key, settings[key]))
-      throw new Error(`Unknown ${key} "${settings[key]}"; use one of ${Object.keys(CHOICES[key]).join(", ")}`);
+  for (const key of KEYS)
+    if (!RULES[key].check(settings[key])) throw new Error(`Unknown ${key} "${settings[key]}"; use ${RULES[key].expected}`);
   localStorage.setItem(KEY, JSON.stringify(settings));
   applySettings(settings);
 }
