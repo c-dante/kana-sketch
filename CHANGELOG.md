@@ -7,7 +7,7 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
   changelog screen. A release with only details doesn't pop up.
 
-## 0.6.0 - 2026-12-17
+## 0.6.0 - 2026-12-22
 
 - New: pitch accent in phrases. A line over the kana marks where your voice goes high.
 - New: phrase categories. Practise basics, konbini, restaurant, travel, transit or sightseeing phrases.
