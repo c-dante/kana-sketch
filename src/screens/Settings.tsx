@@ -70,9 +70,7 @@ function SpeakOnPicker({ speakOn, onChange }: { speakOn: SpeakOn; onChange: (spe
           </button>
         ))}
       </div>
-      <p class="hint small">
-        {preset ? "The 🔊 buttons always work." : "Custom: picked under Detailed."}
-      </p>
+      {!preset && <p class="hint small">Custom: picked under Detailed.</p>}
       <details class="speak-moments">
         <summary>Detailed</summary>
         {(Object.keys(SPEAK_MOMENTS) as SpeakMoment[]).map((moment) => (
