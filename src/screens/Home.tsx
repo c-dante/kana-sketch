@@ -85,7 +85,7 @@ function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: bo
               <td class="phrase-table-speak">
                 <button
                   class="icon-button"
-                  onClick={() => speaker.press(phrase.text)}
+                  onClick={() => speaker.press(phrase.spoken)}
                   disabled={speaker.disabled}
                   aria-label={`${speaker.title}: ${phrase.text}`}
                   title={speaker.title}

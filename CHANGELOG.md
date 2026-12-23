@@ -7,6 +7,10 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
   changelog screen. A release with only details doesn't pop up.
 
+## 0.6.1 - 2026-12-23
+
+- Phrases read the particle は aloud as "wa", so ふくろはいりますか no longer sounds like "fukuro hairimasu ka".
+
 ## 0.6.0 - 2026-12-22
 
 - New: pitch accent in phrases. A line over the kana marks where your voice goes high.

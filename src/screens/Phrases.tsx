@@ -53,7 +53,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const choices = useMemo(() => (current && spoken ? pickChoices(answer, Object.keys(deck), Math.random, spoken.soundsAlike) : []), [card]);
 
   useEffect(() => {
-    if (current && speaker.state === "ready") speakAt("askPhrase", current.text);
+    if (current && speaker.state === "ready") speakAt("askPhrase", current.spoken);
   }, [card, speaker.state]);
 
   if (!current) {
@@ -83,7 +83,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       setUnlocked(answer);
       onLearned(answer);
     }
-    speakAt("revealPhrase", current.text);
+    speakAt("revealPhrase", current.spoken);
   };
 
   const nextCard = () => {
@@ -129,7 +129,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       <div class="phrase-tools">
         <button
           class="icon-button"
-          onClick={() => speaker.press(current.text)}
+          onClick={() => speaker.press(current.spoken)}
           disabled={speaker.disabled}
           aria-label={speaker.title}
           title={speaker.title}
