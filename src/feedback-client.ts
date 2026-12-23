@@ -8,6 +8,17 @@ const feedbackBase: string | undefined = import.meta.env.VITE_FEEDBACK_URL || (i
 
 export const feedbackEnabled = feedbackBase !== undefined;
 
+const SESSION_KEY = "kana-sketch:feedback-session";
+
+// A random id for this browser tab, so the server can cap how much one session sends. It says nothing about who you are.
+export function feedbackSession(): string {
+  const saved = sessionStorage.getItem(SESSION_KEY);
+  if (saved) return saved;
+  const session = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  sessionStorage.setItem(SESSION_KEY, session);
+  return session;
+}
+
 // The build, browser and speech setup to attach to a report, so a bug can be matched to what the learner was running.
 export function collectDiagnostics(): Diagnostics {
   const chosen = chosenVoice();

@@ -8,7 +8,7 @@ export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 
 export const FEEDBACK_KIND_LABELS: Record<FeedbackKind, string> = { bug: "Bug", idea: "Idea", other: "Other" };
 
-export const FEEDBACK_LIMITS = { message: 2000, diagnostics: 8000, drawing: 48_000, body: 64_000 } as const;
+export const FEEDBACK_LIMITS = { message: 2000, diagnostics: 4000, drawing: 12_000, body: 24_000 } as const;
 
 const DRAWING_MODES = ["trace", "recall"] as const;
 
@@ -24,9 +24,13 @@ export type Diagnostics = {
 // A kana drawn on the pad, attached so the report can become a grader example.
 export type FeedbackDrawing = PadDrawing;
 
-export type FeedbackRequest = { message: string; kind: FeedbackKind; diagnostics?: Diagnostics; drawing?: FeedbackDrawing };
+export type FeedbackRequest = { session: string; message: string; kind: FeedbackKind; diagnostics?: Diagnostics; drawing?: FeedbackDrawing };
+
+// A browser session's random id: the app sends 32 hex digits.
+const SESSION = /^[A-Za-z0-9-]{8,64}$/;
 
 export type Feedback = {
+  session: string;
   message: string;
   kind: FeedbackKind;
   diagnostics: Record<string, unknown> | null;
@@ -52,9 +56,10 @@ function drawingError(drawing: unknown): string | null {
 
 // A feedback entry from a request body, or an error naming the field to fix. Mirrors the feedback Worker's check.
 export function validateFeedback(body: unknown): Validation {
-  if (!isObject(body)) return fail("Send a JSON object with message and kind");
-  const { message, kind, diagnostics, drawing } = body;
+  if (!isObject(body)) return fail("Send a JSON object with session, message and kind");
+  const { session, message, kind, diagnostics, drawing } = body;
 
+  if (typeof session !== "string" || !SESSION.test(session)) return fail("session must be 8–64 letters, digits or dashes, like a UUID");
   if (typeof message !== "string" || !message.trim()) return fail("message must be a non-empty string");
   if (message.trim().length > FEEDBACK_LIMITS.message) return fail(`message must be at most ${FEEDBACK_LIMITS.message} characters`);
   if (!FEEDBACK_KINDS.includes(kind as FeedbackKind)) return fail(`kind must be one of ${FEEDBACK_KINDS.join(", ")}`);
@@ -67,6 +72,7 @@ export function validateFeedback(body: unknown): Validation {
   return {
     ok: true,
     feedback: {
+      session,
       message: message.trim(),
       kind: kind as FeedbackKind,
       diagnostics: diagnostics ?? null,

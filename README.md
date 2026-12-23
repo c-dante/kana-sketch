@@ -89,8 +89,9 @@ Other options we considered, in case feedback asks to revisit:
 
 ## Feedback
 
-**Send feedback**, the 📣 beside the title on Home, posts `{ message, kind, diagnostics?, drawing? }` to `/feedback`, the
-contract in `src/feedback.ts`. **Report grading** under the drawing pad opens the same form with the pad's drawing
+**Send feedback**, the 📣 beside the title on Home, posts `{ session, message, kind, diagnostics?, drawing? }` to
+`/feedback`, the contract in `src/feedback.ts`. `session` is a random id kept for the browser tab, so the Worker can cap
+how much one session sends; it isn't tied to the learner or their IP. **Report grading** under the drawing pad opens the same form with the pad's drawing
 attached, in the shape of a saved example. Production builds send it to the URL in `VITE_FEEDBACK_URL`, set in the
 deploy workflow; a build without it hides both links.
 
@@ -98,8 +99,22 @@ Under `pnpm dev`, the dev server stands in for the backend, so the Worker isn't 
 way, saves it as a JSON file in `feedback/`, which git ignores, and adds any drawing to `examples/` with the message as
 its note, ready to label in `/grader.html`.
 
-`pnpm feedback:pull` copies drawings reported in production into `examples/` the same way. It reads the feedback KV
-through wrangler in the private `kana-sketch-feedback/` checkout, and skips reports it has already pulled.
+`pnpm feedback` reads the Worker's KV through wrangler in the private `kana-sketch-feedback/` checkout:
+
+- `pnpm feedback list` lists reports, newest first, marking those already saved locally.
+- `pnpm feedback show <key>` prints one report.
+- `pnpm feedback pull` saves every new report to `feedback/` and adds reported drawings to `examples/`.
+- `pnpm feedback clear` deletes reports from KV, but only those `pull` has already saved.
+
+Add `--local` to any of them to use the Worker running on your machine instead of the deployed one.
+
+To try the real flow locally, without the dev server's stand-in:
+
+1. In `kana-sketch-feedback/`, `cp .dev.vars.example .dev.vars` once, then `npm run dev` (port 8787).
+2. Here, `pnpm preview:feedback` builds the app to post feedback to its own origin and serves it at port 5173, the dev
+   server's port, so stop `pnpm dev` first. The preview server forwards `/feedback` to the Worker, so it works from
+   `cachy-box.local` or a phone too.
+3. Send feedback or Report grading from there, then `pnpm feedback list --local` and `pnpm feedback pull --local`.
 
 ## Releasing
 

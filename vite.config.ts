@@ -23,6 +23,7 @@ export default defineConfig({
   plugins: [preact(), examplesPlugin(), feedbackPlugin()],
   define: { __APP_VERSION__: JSON.stringify(version), __APP_COMMIT__: JSON.stringify(commit()) },
   server: { host: true, allowedHosts: ["cachy-box.local"] },
-  preview: { host: true, allowedHosts: ["cachy-box.local"] },
+  // `pnpm preview:feedback` builds the app to post to its own origin, and this hands those posts to the local Worker.
+  preview: { host: true, allowedHosts: ["cachy-box.local"], proxy: { "/feedback": "http://localhost:8787" } },
   test: { environment: "node", exclude: [...configDefaults.exclude, "kana-sketch-feedback/**"] },
 });

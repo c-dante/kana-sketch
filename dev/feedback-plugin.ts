@@ -36,12 +36,13 @@ export function feedbackPlugin(): Plugin {
           const result = validateFeedback(parsed);
           if (!result.ok) throw new RequestError(result.error);
           const createdAt = new Date().toISOString();
-          const { drawing, message } = result.feedback;
+          const { session: _session, ...feedback } = result.feedback;
+          const { drawing, message } = feedback;
           const unreplayable = drawing && replayError({ ...drawing, note: message, savedAt: createdAt });
           if (unreplayable) throw new RequestError(`drawing can't be replayed: ${unreplayable}`);
           await mkdir(dir, { recursive: true });
-          const file = `${createdAt.replace(/[:.]/g, "-")}-${result.feedback.kind}.json`;
-          await writeFile(join(dir, file), JSON.stringify({ createdAt, ...result.feedback }, null, 2) + "\n");
+          const file = `${createdAt.replace(/[:.]/g, "-")}-${feedback.kind}.json`;
+          await writeFile(join(dir, file), JSON.stringify({ createdAt, ...feedback }, null, 2) + "\n");
           server.config.logger.info(`Feedback saved to ${FEEDBACK_DIR}/${file}`);
           if (drawing) {
             const example = await addExample(examplesDir, { ...drawing, note: message, savedAt: createdAt, source: `feedback:${file}` });

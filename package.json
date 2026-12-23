@@ -15,7 +15,8 @@
     "build": "node scripts/strokes.mjs --check && tsc --noEmit && vite build",
     "preview": "vite preview",
     "release-check": "node scripts/release-check.mjs",
-    "feedback:pull": "node scripts/feedback-pull.mjs",
+    "feedback": "node scripts/feedback.mjs",
+    "preview:feedback": "VITE_FEEDBACK_URL=. pnpm build && vite preview --port 5173 --strictPort",
     "test": "node scripts/strokes.mjs --check && vitest run"
   },
   "dependencies": {

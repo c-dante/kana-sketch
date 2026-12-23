@@ -8,7 +8,7 @@ import {
   type FeedbackKind,
   type FeedbackRequest,
 } from "../feedback";
-import { collectDiagnostics, sendFeedback } from "../feedback-client";
+import { collectDiagnostics, feedbackSession, sendFeedback } from "../feedback-client";
 
 type Status = { name: "editing" } | { name: "sending" } | { name: "sent" } | { name: "failed"; error: string };
 
@@ -31,6 +31,7 @@ export function Feedback({ drawing, onExit }: Props) {
   const [status, setStatus] = useState<Status>({ name: "editing" });
 
   const request: FeedbackRequest = {
+    session: feedbackSession(),
     message: message.trim(),
     kind,
     ...(includeDiagnostics && { diagnostics: collectDiagnostics() }),
