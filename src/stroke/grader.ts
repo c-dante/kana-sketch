@@ -13,7 +13,8 @@ export type Fix = { kind: "rotate"; degrees: number } | { kind: "shift"; by: Poi
 
 export type Note = { message: string; mark?: Mark; fix?: Fix };
 
-// `rewind` is how many already-accepted strokes the mistake shows were wrong too, as when two strokes were swapped.
+// `rewind` is how many already-accepted strokes the mistake shows were wrong too, as when two strokes were swapped
+// or the whole drawing is another kana.
 export type Judgement =
   | { ok: true; notes: Note[] }
   | { ok: false; reason: MistakeReason; notes: [Note, ...Note[]]; rewind?: number };
@@ -21,7 +22,12 @@ export type Judgement =
 // The ゛ or ゜ strokes at the end of a character, from stroke index `first` on.
 export type Diacritics = { kind: "dakuten" | "handakuten"; first: number };
 
-export type StrokeInput = { drawn: Point[]; accepted: Point[][]; references: Point[][]; diacritics?: Diacritics };
+// Another kana the drawing could turn out to be, with as many strokes as the base kana.
+export type LookAlike = { char: string; references: Point[][] };
+
+export type Target = { references: Point[][]; diacritics?: Diacritics; lookAlikes?: LookAlike[] };
+
+export type StrokeInput = Target & { drawn: Point[]; accepted: Point[][] };
 
 export type Check = { label: string; value: string; limit: string; passed: boolean; about: string };
 

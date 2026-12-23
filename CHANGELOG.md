@@ -3,9 +3,18 @@
 What changed in each release of Kana Sketch, newest first. Write for learners, not developers, and just name each
 feature or change. `pnpm check` fails unless the newest entry's version matches `package.json`.
 
-- **Top-level bullets** are new features and major fixes. The app pops them up for returning learners.
-- **Bullets under `### Details`** are adjustments, small fixes and iterations. They appear only in the app's
-  changelog screen. A release with only details doesn't pop up.
+- **Top-level bullets** are new features. The app pops them up for returning learners when the version ends in `.0`.
+- **Bullets under `### Details`** are fixes, adjustments and iterations. They appear only in the app's changelog screen.
+- **Patches** (`0.6.1`, `0.6.2`) never pop up. Put everything in them under `### Details`.
+
+## 0.6.2 - 2026-12-23
+
+### Details
+
+- Stroke checking: a finished drawing that looks more like another kana, like コ when you're asked for マ, no longer passes.
+- Phrases: added よろしくおねがいします for meeting someone, a table for three, and three people at a ticket counter. Asking
+  for two adults is now simply two people, ふたりおねがいします.
+- The what's-new popup only appears for new features. Fixes are listed here.
 
 ## 0.6.1 - 2026-12-23
 

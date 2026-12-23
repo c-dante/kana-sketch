@@ -6,7 +6,8 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 const releases: Release[] = [
   { version: "0.10.0", date: "2027-01-02", changes: ["c"], details: [] },
-  { version: "0.2.1", date: "2026-12-07", changes: [], details: ["patch"] },
+  { version: "0.3.0", date: "2026-12-08", changes: [], details: ["tweak"] },
+  { version: "0.2.1", date: "2026-12-07", changes: ["fix"], details: [] },
   { version: "0.2.0", date: "2026-12-05", changes: ["b"], details: [] },
   { version: "0.1.0", date: "2026-11-29", changes: ["a"], details: [] },
 ];
@@ -64,7 +65,7 @@ describe("changelog", () => {
     expect(whatsNew(releases, "0.10.0", true)).toEqual([]);
   });
 
-  it("doesn't pop up for a release with only details", () => {
+  it("doesn't pop up for a patch, or for a release with only details", () => {
     expect(whatsNew(releases, "0.2.0", true).map((r) => r.version)).toEqual(["0.10.0"]);
     expect(whatsNew(releases.slice(1), "0.2.0", true)).toEqual([]);
   });

@@ -1,10 +1,13 @@
 import { withDiacritics } from "../diacritics";
 import { withOrderCheck } from "../order";
+import { withLookAlikeCheck } from "../lookalikes";
 import type { Grader } from "../grader";
 import { alignmentGrader } from "./alignment";
 import { structureGrader } from "./structure";
 
-export const GRADERS: Grader[] = [alignmentGrader, structureGrader].map((grader) => withDiacritics(withOrderCheck(grader)));
+export const GRADERS: Grader[] = [alignmentGrader, structureGrader].map((grader) =>
+  withDiacritics(withLookAlikeCheck(withOrderCheck(grader))),
+);
 
 export const DEFAULT_GRADER = graderById(structureGrader.id);
 
