@@ -26,7 +26,6 @@ type Props = { drawing?: FeedbackDrawing; onExit: () => void };
 export function Feedback({ drawing, onExit }: Props) {
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [message, setMessage] = useState("");
-  const [contact, setContact] = useState("");
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [includeDrawing, setIncludeDrawing] = useState(true);
   const [status, setStatus] = useState<Status>({ name: "editing" });
@@ -34,7 +33,6 @@ export function Feedback({ drawing, onExit }: Props) {
   const request: FeedbackRequest = {
     message: message.trim(),
     kind,
-    ...(contact.trim() && { contact: contact.trim() }),
     ...(includeDiagnostics && { diagnostics: collectDiagnostics() }),
     ...(drawing && includeDrawing && { drawing }),
   };
@@ -94,15 +92,6 @@ export function Feedback({ drawing, onExit }: Props) {
         value={message}
         onInput={(e) => setMessage(e.currentTarget.value)}
         aria-label="Message"
-      />
-      <input
-        class="feedback-field"
-        type="text"
-        maxLength={FEEDBACK_LIMITS.contact}
-        placeholder="Email or handle, if you'd like a reply (optional)"
-        value={contact}
-        onInput={(e) => setContact(e.currentTarget.value)}
-        aria-label="Contact (optional)"
       />
       {drawing && (
         <label class="feedback-check">

@@ -89,7 +89,7 @@ Other options we considered, in case feedback asks to revisit:
 
 ## Feedback
 
-**Send feedback** at the bottom of Home posts `{ message, kind, contact?, diagnostics?, drawing? }` to `/feedback`, the
+**Send feedback**, the 📣 beside the title on Home, posts `{ message, kind, diagnostics?, drawing? }` to `/feedback`, the
 contract in `src/feedback.ts`. **Report grading** under the drawing pad opens the same form with the pad's drawing
 attached, in the shape of a saved example. Production builds send it to the URL in `VITE_FEEDBACK_URL`, set in the
 deploy workflow; a build without it hides both links.

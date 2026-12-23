@@ -76,6 +76,8 @@ type Measurement = {
   touches: Touch[];
   crossings: { stroke: number; drawn: Point[]; reference: Point[]; toward: { from: Point; to: Point } }[];
   flick: "none" | "matched" | "left off";
+  // Where the left-off flick's tip would be on the learner's character.
+  flickTip: Point | null;
 };
 
 // Centre a stroke and divide out its size, so only its shape is left.
@@ -210,7 +212,7 @@ const touchMessage = ({ stroke, whose, end }: Touch) => {
   return end === "start" ? `Start this touching stroke ${stroke + 1}.` : `Carry this on until it touches stroke ${stroke + 1}.`;
 };
 
-// An earlier stroke turned to run the same way as its guide, so one left in place backwards doesn't skew the frame.
+// A stroke turned to run the same way as its guide, so one drawn backwards doesn't skew the frame; direction is judged separately.
 function alongGuide(points: Point[], reference: Point[]): Point[] {
   const [start, end, refStart, refEnd] = [points[0]!, points.at(-1)!, reference[0]!, reference.at(-1)!];
   const dot = (end.x - start.x) * (refEnd.x - refStart.x) + (end.y - start.y) * (refEnd.y - refStart.y);
@@ -225,12 +227,13 @@ function frameFor(input: StrokeInput, references: Point[][], current?: { drawn: 
     weight: Math.max(pathLength(reference), LIMITS.minShapeLength),
   });
   const pairs = input.accepted.map((points, i) => pair(alongGuide(resample(points), references[i]!), references[i]!));
-  if (current) pairs.push(pair(current.drawn, references[current.target]!));
+  if (current) pairs.push(pair(alongGuide(current.drawn, references[current.target]!), references[current.target]!));
   return fitFrame(pairs, LIMITS.scale);
 }
 
-// A short stroke that flicks round a sharp corner, as the ticks of な, む and ふ do, cut down to its longer side; null otherwise.
-function withoutFlick(reference: Point[]): Point[] | null {
+// A short stroke that flicks round a sharp corner, as the ticks of な, む and ふ do, cut down to its longer side, with the
+// tip of the side cut off; null otherwise.
+function withoutFlick(reference: Point[]): { points: Point[]; tip: Point } | null {
   if (pathLength(reference) >= LIMITS.minDetailLength) return null;
   const points = resample(reference, DETAIL_COUNT);
   const turns = localTurns(points, LIMITS.corner.span);
@@ -238,7 +241,7 @@ function withoutFlick(reference: Point[]): Point[] | null {
   for (let k = 2; k < points.length - 1; k++) if (turns[k]! > turns[corner]!) corner = k;
   if (turns[corner]! < LIMITS.flick.minDegrees) return null;
   const [body, flick] = [points.slice(0, corner + 1), points.slice(corner)];
-  return resample(pathLength(body) >= pathLength(flick) ? body : flick);
+  return pathLength(body) >= pathLength(flick) ? { points: resample(body), tip: points.at(-1)! } : { points: resample(flick), tip: points[0]! };
 }
 
 const fitScore = (m: Measurement) => [shapeFits(m) ? 0 : 1, m.heading?.gap ?? m.shapeGap ?? 0] as const;
@@ -251,9 +254,10 @@ function measure(input: StrokeInput): Measurement {
   const full = measureAgainst(input, references, "none");
   const flickless = withoutFlick(references[index]!);
   if (!flickless) return full;
-  const trimmed = measureAgainst(input, references.map((r, i) => (i === index ? flickless : r)), "left off");
+  const trimmed = measureAgainst(input, references.map((r, i) => (i === index ? flickless.points : r)), "left off");
   const [a, b] = [fitScore(trimmed), fitScore(full)];
-  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? trimmed : { ...full, flick: "matched" };
+  if (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) return { ...trimmed, flickTip: applyFrame(trimmed.frame, [flickless.tip])[0]! };
+  return { ...full, flick: "matched" };
 }
 
 function measureAgainst(input: StrokeInput, references: Point[][], flick: Measurement["flick"]): Measurement {
@@ -298,6 +302,7 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
       toward: towardCrossing(drawn, resample(points), size),
     })),
     flick,
+    flickTip: null,
   };
 }
 
@@ -389,6 +394,7 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
     notes.push({ message: "Close this up; the stroke should meet itself here.", mark: arrow(...m.join.gap) });
   if (m.isShort && !headingFits(m))
     notes.push({ message: "Curve this the way the guide does around the circle.", mark: spot(worstSpot(drawn, m.expected)) });
+  if (m.flickTip) notes.push({ message: "Add the little hook here, as the guide does.", mark: spot(m.flickTip) });
   for (const t of gaps(m))
     notes.push({
       message: touchMessage(t),

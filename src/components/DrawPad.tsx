@@ -172,7 +172,7 @@ function startingPoint(grader: Grader, ink: Point[][], kana: Kana) {
 function attemptFrom(grader: Grader, index: number, points: Point[], judgement: Judgement, keptIfRejected: boolean): StrokeAttempt {
   const attempt: StrokeAttempt = { expectedStroke: index, verdict: judgement.ok ? "ok" : judgement.reason, grader: grader.id, points };
   if (!judgement.ok && keptIfRejected) attempt.kept = true;
-  if (!judgement.ok && judgement.rewind && !keptIfRejected) attempt.rewind = judgement.rewind;
+  if (!judgement.ok && judgement.rewind) attempt.rewind = judgement.rewind;
   return attempt;
 }
 
@@ -281,7 +281,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (result.ok) return accept(drawn, result.notes, mistakes);
     const tally = { ...mistakes, [result.reason]: mistakes[result.reason] + 1 };
     setMistakes(tally);
-    if (policy.keepRejected) return accept(drawn, result.notes, tally, true);
+    if (policy.keepRejected) return accept(drawn, result.notes, tally, true, inked, inked.length - (result.rewind ?? 0));
     setRejected(drawn);
     if (result.reason !== "order") return setFailsOnStroke(failsOnStroke + 1);
     const kept = inked.slice(0, inked.length - (result.rewind ?? 0));
@@ -293,8 +293,9 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     setOrderDemo({ stroke: kept.length, run: (orderDemo?.run ?? 0) + 1 });
   };
 
-  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally, failed = false, before = inked) => {
-    const nowInked = [...before, drawn];
+  // `at` puts the stroke earlier than the end, as when a kept out-of-order stroke goes back into the place it matches.
+  const accept = (drawn: Point[], strokeNotes: Note[], tally: MistakeTally, failed = false, into = inked, at = into.length) => {
+    const nowInked = [...into.slice(0, at), drawn, ...into.slice(at)];
     const nowNotes = [...notes, ...strokeNotes.map((note) => ({ note, stroke: drawn, rejected: failed }))];
     setInked(nowInked);
     setNotes(nowNotes);

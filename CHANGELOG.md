@@ -13,9 +13,11 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - New: phrase categories. Practise basics, konbini, restaurant, travel, transit or sightseeing phrases.
 - 54 new phrases, including how to order food.
 - New: turn audio off, or pick a different Japanese voice, in Settings.
+- New: spoken feedback settings. Choose when the app reads aloud by itself: all the time, on answer (now the default), or only when you tap 🔊.
+  Under Detailed, pick each moment, such as tracing a new kana or answering a phrase card.
 - Stroke order is taught, not failed: draw strokes out of order and the pad wipes them, shows the stroke that comes
   next, and lets you carry on. It no longer counts against you in reviews.
-- New: send feedback from the bottom of Home, or tap "Report grading" under the drawing pad to send a drawing that
+- New: send feedback with the 📣 beside the title on Home, or tap "Report grading" under the drawing pad to send a drawing that
   was graded wrong.
 
 ### Details
@@ -24,9 +26,17 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - On-device voices are picked before online and robotic ones.
 - With audio off, the 🔇 button opens Settings, and going back returns you to where you were.
 - Settings: show or hide pitch accent.
-- Settings: the stroke checker demo can keep wrong strokes on the pad or make you redraw them, as lessons do.
+- Settings: the stroke checker demo can keep wrong strokes on the pad or make you redraw them, as lessons do, and you
+  can pick any kana to try or shuffle to a random one.
 - The Phrases tab remembers the category you picked.
 - Only one tapped word stays highlighted in the phrase list.
+- Each phrase in the list has a 🔊 button to hear it.
+- Flash cards: a wrong pick says what you picked, so you learn that one too; the right answer is still highlighted.
+- A stroke drawn backwards gets its "start here" circle where that stroke really starts.
+- The two dashes of ゛ drawn the wrong way round are caught as a stroke-order slip.
+- A short hooked stroke drawn without its hook, like the left tick of ふ, passes with a note to add the hook.
+- Settings moved to a 🔧 button beside the title on Home.
+- The kana charts line up by vowel, a i u e o, with gaps where a row has no kana, like a printed chart.
 
 ## 0.5.0 - 2026-12-14
 

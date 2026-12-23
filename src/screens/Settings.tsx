@@ -10,9 +10,15 @@ import {
   HANDS,
   PITCH_MODES,
   ROMAJI_MODES,
+  SPEAK_MOMENTS,
+  SPEAK_PRESETS,
   TRACE_SPEEDS,
   loadSettings,
+  presetFor,
   saveSettings,
+  type SpeakMoment,
+  type SpeakOn,
+  type SpeakPreset,
   type AudioMode,
   type Hand,
   type PitchMode,
@@ -47,6 +53,38 @@ function VoicePicker({ voice, onChange }: { voice: string; onChange: (voice: str
         </button>
       </div>
       <p class="hint small">Hear beeps or the wrong language? Try another voice, or turn audio off.</p>
+    </>
+  );
+}
+
+// When the app reads aloud by itself: a preset, or each moment picked on its own under Detailed.
+function SpeakOnPicker({ speakOn, onChange }: { speakOn: SpeakOn; onChange: (speakOn: SpeakOn) => void }) {
+  const preset = presetFor(speakOn);
+  return (
+    <>
+      <h3 class="section-subtitle">Spoken Feedback</h3>
+      <div class="actions" role="radiogroup" aria-label="Spoken Feedback">
+        {(Object.keys(SPEAK_PRESETS) as SpeakPreset[]).map((p) => (
+          <button role="radio" aria-checked={preset === p} class={preset === p ? "primary" : ""} onClick={() => onChange(SPEAK_PRESETS[p].speakOn)}>
+            {SPEAK_PRESETS[p].label}
+          </button>
+        ))}
+      </div>
+      <p class="hint small">
+        {preset ? "The 🔊 buttons always work." : "Custom: picked under Detailed."}
+      </p>
+      <details class="speak-moments">
+        <summary>Detailed</summary>
+        {(Object.keys(SPEAK_MOMENTS) as SpeakMoment[]).map((moment) => (
+          <label class="check-row">
+            <input type="checkbox" checked={speakOn[moment]} onChange={(e) => onChange({ ...speakOn, [moment]: e.currentTarget.checked })} />
+            <span>
+              {SPEAK_MOMENTS[moment].label}
+              <span class="hint small">{SPEAK_MOMENTS[moment].about}</span>
+            </span>
+          </label>
+        ))}
+      </details>
     </>
   );
 }
@@ -156,7 +194,12 @@ export function Settings({ onExit }: { onExit: () => void }) {
           </button>
         ))}
       </div>
-      {settings.audio === "on" && <VoicePicker voice={settings.voice} onChange={(voice) => change({ ...settings, voice })} />}
+      {settings.audio === "on" && (
+        <>
+          <VoicePicker voice={settings.voice} onChange={(voice) => change({ ...settings, voice })} />
+          <SpeakOnPicker speakOn={settings.speakOn} onChange={(speakOn) => change({ ...settings, speakOn })} />
+        </>
+      )}
 
       <h2 class="section-title">Stroke checking</h2>
       <p class="hint">How each stroke you write is judged. Pick one and trace below to feel the difference.</p>

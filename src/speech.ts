@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "preact/hooks";
 import { OpenOverlay } from "./navigation";
-import { loadSettings } from "./settings";
+import { loadSettings, type SpeakMoment } from "./settings";
 
 const VOICE_WAIT_MS = 1500;
 
@@ -34,6 +34,11 @@ export function speak(text: string): void {
   utterance.rate = 0.8;
   if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   setTimeout(() => speechSynthesis.speak(utterance), 0);
+}
+
+// Read text aloud by itself at this moment, if the learner wants speech then.
+export function speakAt(moment: SpeakMoment, text: string): void {
+  if (loadSettings().speakOn[moment]) speak(text);
 }
 
 // The Japanese voices once the browser has listed them: null while it's still loading its list.

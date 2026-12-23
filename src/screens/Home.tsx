@@ -1,10 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
+import { KanaGrid } from "../components/KanaGrid";
 import { Tabs } from "../components/Tabs";
-import { hasMarks, KANA_BY_SCRIPT, kanaFor, type Kana, type Script } from "../data/kana";
+import { kanaFor, type Kana, type Script } from "../data/kana";
 import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
 import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
 import { loadSettings } from "../settings";
+import { useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
 import { feedbackEnabled } from "../feedback-client";
 import { APP_COMMIT, APP_VERSION } from "../version";
@@ -31,11 +33,6 @@ type Props = {
   onFeedback: () => void;
 };
 
-const GRID_SECTIONS: { label: string; keep: (kana: Kana) => boolean }[] = [
-  { label: "progress", keep: (kana) => !hasMarks(kana) },
-  { label: "diacritics progress", keep: hasMarks },
-];
-
 type PageView = { primary: ComponentChildren; body: ComponentChildren; script?: Script };
 
 const inScript = (script: Script) => (char: string) => kanaFor(char).script === script;
@@ -60,29 +57,24 @@ function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcard
         </button>
       </>
     ),
-    body: GRID_SECTIONS.map(({ label, keep }) => (
-      <div key={label} class="grid" aria-label={`${script} ${label}`}>
-        {KANA_BY_SCRIPT[script].filter(keep).map((k) => {
+    body: (
+      <KanaGrid
+        script={script}
+        onPick={onPick}
+        tile={(k) => {
           const box = deck[k.char]?.box;
-          return (
-            <button
-              class={`tile ${box ? `box-${box}` : "unlearned"}`}
-              onClick={() => onPick(k.char)}
-              title={box ? `Sketch ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
-            >
-              <span class="tile-char">{k.char}</span>
-              <span class="tile-romaji">{k.romaji}</span>
-            </button>
-          );
-        })}
-      </div>
-    )),
+          return box ? { class: `box-${box}`, title: `Sketch ${k.romaji} (box ${box} of 5)` } : { class: "unlearned", title: `Learn ${k.romaji}` };
+        }}
+      />
+    ),
   };
 }
 
-// Phrases beside their translations, where tapping a word highlights its match on the other side, one word at a time.
+// Phrases beside their translations, each with a speak button, where tapping a word highlights its match on the other
+// side, one word at a time.
 function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: boolean; pitch: boolean }) {
   const tapsFor = useTaps();
+  const speaker = useSpeaker("Hear the phrase");
   return (
     <table class="phrase-table">
       <tbody>
@@ -90,6 +82,17 @@ function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: bo
           const taps = tapsFor(phrase);
           return (
             <tr>
+              <td class="phrase-table-speak">
+                <button
+                  class="icon-button"
+                  onClick={() => speaker.press(phrase.text)}
+                  disabled={speaker.disabled}
+                  aria-label={`${speaker.title}: ${phrase.text}`}
+                  title={speaker.title}
+                >
+                  <span aria-hidden="true">{speaker.icon}</span>
+                </button>
+              </td>
               <td>
                 <PhraseRuby phrase={phrase} romaji={romaji} pitch={pitch} taps={taps} />
               </td>
@@ -138,7 +141,19 @@ export function Home(props: Props) {
   const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
   return (
     <section class="screen" data-script={view.script}>
-      <h1 class="title">Kana Sketch</h1>
+      <header class="home-header">
+        <h1 class="title">Kana Sketch</h1>
+        <nav class="home-icons">
+          {feedbackEnabled && (
+            <button class="icon-link" onClick={onFeedback} aria-label="Send feedback" title="Send feedback">
+              <span aria-hidden="true">📣</span>
+            </button>
+          )}
+          <button class="icon-link" onClick={onSettings} aria-label="Settings" title="Settings">
+            <span aria-hidden="true">🔧</span>
+          </button>
+        </nav>
+      </header>
       <div class="actions" aria-label="Every learned kana">
         <button class={due.length ? "primary" : ""} onClick={onReview} disabled={due.length === 0}>
           Review · {due.length} due
@@ -159,9 +174,6 @@ export function Home(props: Props) {
         <button class="link" onClick={onTransfer}>
           Transfer progress
         </button>
-        <button class="link" onClick={onSettings}>
-          Settings
-        </button>
         {import.meta.env.DEV && (
           <a class="link" href="grader.html">
             Examples
@@ -175,14 +187,6 @@ export function Home(props: Props) {
           <button class="link" onClick={onChangelog}>
             What's new
           </button>
-          {feedbackEnabled && (
-            <>
-              {" · "}
-              <button class="link" onClick={onFeedback}>
-                Send feedback
-              </button>
-            </>
-          )}
         </p>
         <p>
           Enjoying Kana Sketch?{" "}

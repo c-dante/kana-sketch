@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { FEEDBACK_LIMITS, validateFeedback } from "./feedback";
 
 describe("validateFeedback", () => {
-  it("accepts what the Feedback screen sends, trimming the message and contact", () => {
-    const result = validateFeedback({ message: "  サ never passes  ", kind: "bug", contact: " me ", diagnostics: { version: "0.6.0" } });
+  it("accepts what the Feedback screen sends, trimming the message and dropping fields it doesn't store", () => {
+    const result = validateFeedback({ message: "  サ never passes  ", kind: "bug", contact: "me", diagnostics: { version: "0.6.0" } });
     expect(result).toEqual({
       ok: true,
-      feedback: { message: "サ never passes", kind: "bug", contact: "me", diagnostics: { version: "0.6.0" }, drawing: null },
+      feedback: { message: "サ never passes", kind: "bug", diagnostics: { version: "0.6.0" }, drawing: null },
     });
   });
 

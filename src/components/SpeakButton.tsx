@@ -1,15 +1,17 @@
 import { useEffect } from "preact/hooks";
 import { SCRIPT_LABELS, type Kana } from "../data/kana";
-import { speak, useSpeaker } from "../speech";
+import type { SpeakMoment } from "../settings";
+import { speakAt, useSpeaker } from "../speech";
 
-type Props = { kana: Kana; playKey?: number };
+type Props = { kana: Kana; autoplay: SpeakMoment; playKey?: number | string };
 
-// Romaji and script prompt that pronounces the kana, auto-playing whenever the kana or playKey changes.
-export function SpeakButton({ kana, playKey = 0 }: Props) {
+// Romaji and script prompt that pronounces the kana, playing by itself whenever the kana or playKey changes if the
+// learner wants speech at that moment.
+export function SpeakButton({ kana, autoplay, playKey = 0 }: Props) {
   const speaker = useSpeaker(`Hear ${kana.romaji}`);
 
   useEffect(() => {
-    if (speaker.state === "ready") speak(kana.char);
+    if (speaker.state === "ready") speakAt(autoplay, kana.char);
   }, [kana.char, speaker.state, playKey]);
 
   return (

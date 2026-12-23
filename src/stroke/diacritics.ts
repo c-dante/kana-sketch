@@ -101,6 +101,17 @@ const spot = (at: Point): Mark => ({ kind: "spot", at });
 
 const reject = (reason: "shape" | "position", note: Note): Judgement => ({ ok: false, reason, notes: [note] });
 
+// The second ゛ dash sits on the wrong side of the first, so they were drawn the wrong way round. The dashes are too
+// close for placement alone to tell, so this compares which way the second lies from the first against the guide.
+function dashesSwapped(input: StrokeInput, { kind, first }: Diacritics): boolean {
+  if (kind !== "dakuten" || input.accepted.length !== first + 1) return false;
+  const [guideFirst, guideSecond] = [centroid(input.references[first]!), centroid(input.references[first + 1]!)];
+  const [drawnFirst, drawnSecond] = [centroid(input.accepted[first]!), centroid(input.drawn)];
+  const guide = { x: guideSecond.x - guideFirst.x, y: guideSecond.y - guideFirst.y };
+  const drawn = { x: drawnSecond.x - drawnFirst.x, y: drawnSecond.y - drawnFirst.y };
+  return guide.x * drawn.x + guide.y * drawn.y < 0;
+}
+
 // ゛ and ゜ by their own rules: small, in place, two dashes that don't cross, or anything roughly round, either way round.
 function judgeMark(input: StrokeInput, diacritics: Diacritics): Judgement {
   const m = measure(input, diacritics);
@@ -116,6 +127,15 @@ function judgeMark(input: StrokeInput, diacritics: Diacritics): Judgement {
   if (tooBig(m))
     return reject("shape", { message: "Keep the mark small, well under the size of the strokes around it.", mark: spot(centroid(drawn)) });
   if (m.placement > MARK_LIMITS.placement.reject) return reject("position", nudge);
+  if (dashesSwapped(input, diacritics))
+    return {
+      ok: false,
+      reason: "order",
+      rewind: 1,
+      notes: [
+        { message: "The two marks are the wrong way round: this one comes first. Start again from it at the circle.", mark: spot(input.drawn[0]!) },
+      ],
+    };
   return { ok: true, notes: m.placement > MARK_LIMITS.placement.note ? [{ ...nudge, message: "It sits a little off; nudge it the way the arrow points." }] : [] };
 }
 
@@ -153,6 +173,13 @@ function inspectMark(input: StrokeInput, diacritics: Diacritics): Inspection {
         limit: "no",
         passed: !m.dash.crossesOtherMark,
         about: "The two dashes of ゛ sit side by side.",
+      },
+      {
+        label: "Mark order",
+        value: dashesSwapped(input, diacritics) ? "swapped" : "in order",
+        limit: "in order",
+        passed: !dashesSwapped(input, diacritics),
+        about: "For the second dash: whether it lies the same way from the first as the guide's second does. Swapped dashes are rewound and shown, not counted against you.",
       },
     );
   if (m.circle)

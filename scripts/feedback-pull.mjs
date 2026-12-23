@@ -29,8 +29,7 @@ let added = 0;
 for (const { name } of keys) {
   const report = JSON.parse(wrangler("get", name));
   const { char, mode, attempts, references } = report.drawing;
-  const note = [report.message, report.contact && `(contact: ${report.contact})`].filter(Boolean).join(" ");
-  const example = { char, mode, attempts, references, note, savedAt: report.createdAt, source: `feedback:${name}` };
+  const example = { char, mode, attempts, references, note: report.message, savedAt: report.createdAt, source: `feedback:${name}` };
   const problem = replayError(example);
   if (problem) {
     console.warn(`Skipped ${name}: its drawing can't be replayed (${problem})`);

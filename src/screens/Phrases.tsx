@@ -1,10 +1,10 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { blankIndex, needsHint, spokenAs, type Phrase } from "../quiz/phrases";
 import { loadSettings, type RomajiMode } from "../settings";
-import { speak, useSpeaker } from "../speech";
+import { speakAt, useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
 
 type Props = {
@@ -52,6 +52,10 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const spoken = useMemo(() => (current ? spokenAs(current, blank) : null), [card]);
   const choices = useMemo(() => (current && spoken ? pickChoices(answer, Object.keys(deck), Math.random, spoken.soundsAlike) : []), [card]);
 
+  useEffect(() => {
+    if (current && speaker.state === "ready") speakAt("askPhrase", current.text);
+  }, [card, speaker.state]);
+
   if (!current) {
     return (
       <section class="screen">
@@ -79,7 +83,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       setUnlocked(answer);
       onLearned(answer);
     }
-    speak(current.text);
+    speakAt("revealPhrase", current.text);
   };
 
   const nextCard = () => {

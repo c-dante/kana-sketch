@@ -17,7 +17,7 @@ export type StrokeAttempt = {
   overruled?: boolean;
   // Rejected but left in place, as the Settings demo pad does, so later strokes were judged with it there.
   kept?: boolean;
-  // Out of order, taking back this many accepted strokes with it, so the next attempt redraws from there.
+  // Out of order by this many strokes: those were taken back to be redrawn, or, when kept, this stroke went in before them.
   rewind?: number;
 };
 
@@ -94,7 +94,8 @@ export function replayAttempts(example: DrawingExample): { attempt: StrokeAttemp
     if (accepted.length !== attempt.expectedStroke)
       throw new Error(`Attempt at stroke ${attempt.expectedStroke + 1} follows ${accepted.length} accepted strokes; the example is out of order`);
     const input = { drawn: attempt.points, accepted: [...accepted], references: example.references, diacritics };
-    if (attempt.verdict === "ok" || attempt.overruled || attempt.kept) accepted.push(attempt.points);
+    if (attempt.kept && attempt.rewind && !attempt.overruled) accepted.splice(accepted.length - attempt.rewind, 0, attempt.points);
+    else if (attempt.verdict === "ok" || attempt.overruled || attempt.kept) accepted.push(attempt.points);
     else if (attempt.rewind) accepted.splice(accepted.length - attempt.rewind);
     return { attempt, input };
   });

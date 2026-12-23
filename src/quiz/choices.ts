@@ -45,7 +45,7 @@ export const SAME_SOUND: string[][] = [
 
 // The answer plus wrong options in shuffled order: lookalikes first, then the learned ones of the same kana with or
 // without ゛ ゜, then other learned characters, then any. Options come from the answer's script and never sound like it
-// (か and カ, or じ and ぢ, would both be right on a heard card).
+// (か and カ, or じ and ぢ, would both be right when the card is read aloud).
 export function pickChoices(answer: string, learned: string[], random = Math.random, alsoSoundsAlike: string[] = []): string[] {
   const kana = kanaFor(answer);
   const order = lessonOrder(kana.script);
