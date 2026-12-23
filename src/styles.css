@@ -42,6 +42,16 @@ body {
   font-weight: 600;
 }
 
+.header-end {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.header-end .icon-link {
+  font-size: 1.2rem;
+}
+
 .home-header {
   align-self: stretch;
   display: grid;
@@ -457,10 +467,62 @@ a.link {
   border-top: 0.08em solid var(--accent);
 }
 
-.pitch-preview {
+.settings-group {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.phrase-preview {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+.phrase-preview figure {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   text-align: center;
+}
+
+.phrase-preview figcaption {
+  margin-top: 0.1rem;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.setting-label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.segmented {
+  display: flex;
+}
+
+.segmented button {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+  border-radius: 0;
+}
+
+.segmented button + button {
+  margin-left: -1px;
+}
+
+.segmented button:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.segmented button:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
 }
 
 .chips {
@@ -652,12 +714,6 @@ a.link {
   justify-content: center;
 }
 
-.grader-pick {
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
 .pad-answer {
   position: absolute;
   inset: 0;
@@ -734,6 +790,23 @@ a.link {
   margin-top: 0.2rem;
 }
 
+.notice.warning {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bad);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--bad) 8%, var(--card));
+  color: var(--ink);
+  text-align: center;
+}
+
+.notice.warning p {
+  margin: 0;
+}
+
 .hint.warning {
   color: var(--bad);
 }
@@ -772,6 +845,41 @@ a.link {
   align-items: center;
   align-self: flex-start;
   accent-color: var(--accent);
+}
+
+.feedback-drawing {
+  margin: 0;
+  text-align: center;
+}
+
+.feedback-drawing svg {
+  width: 9rem;
+  height: 9rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.feedback-drawing path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feedback-drawing .reference {
+  stroke: var(--line);
+  stroke-width: 5;
+}
+
+.feedback-drawing .accepted {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.feedback-drawing .rejected {
+  stroke: var(--bad);
+  stroke-width: 3;
+  opacity: 0.8;
 }
 
 .feedback-preview {
@@ -899,6 +1007,13 @@ label.button {
   width: 100%;
 }
 
-[data-hand="right"] .actions.decision {
+[data-hand="right"] .actions.decision,
+[data-hand="right"] .screen-header {
   flex-direction: row-reverse;
+}
+
+[data-hand="left"] .home-icons {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
 }

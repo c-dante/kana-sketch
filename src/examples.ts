@@ -73,19 +73,6 @@ export const compactDrawing = (drawing: PadDrawing): PadDrawing => ({
   references: drawing.references.map(round),
 });
 
-// Send a drawing session to the dev server, returning the saved file path.
-export async function saveExample(example: PadDrawing & { note: string }): Promise<string> {
-  const body: Omit<DrawingExample, "id"> = { ...compactDrawing(example), note: example.note, savedAt: new Date().toISOString() };
-  const response = await fetch(EXAMPLES_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(await response.text());
-  const { file } = (await response.json()) as { file: string };
-  return file;
-}
-
 // Each saved attempt as a grader would have seen it: the strokes accepted, overruled or kept in place before it.
 export function replayAttempts(example: DrawingExample): { attempt: StrokeAttempt; input: StrokeInput }[] {
   const accepted: Point[][] = [];

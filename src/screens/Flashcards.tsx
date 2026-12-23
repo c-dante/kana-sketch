@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
+import { SettingsButton } from "../components/SettingsButton";
 import { SpeakButton } from "../components/SpeakButton";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor, type Kana } from "../data/kana";
@@ -91,8 +92,11 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">
-          Flash cards · {queue.length} left
+        <span class="header-end">
+          <span class="step-label">
+            Flash cards · {queue.length} left
+          </span>
+          <SettingsButton />
         </span>
       </header>
 

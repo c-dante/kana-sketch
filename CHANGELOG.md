@@ -11,6 +11,18 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 
 - Phrases read the particle は aloud as "wa", so ふくろはいりますか no longer sounds like "fukuro hairimasu ka".
 
+### Details
+
+- Settings: romaji and pitch accent share a Phrases section, with one example phrase showing both, while answering and
+  after.
+- Stroke checking: a stroke that joins an earlier one at the wrong spot, like the second stroke of ク starting at the very tip of the first, gets a note pointing to where it should join.
+- Stroke checking: a ゜ or ゛ a little off from where it belongs is accepted with a nudge, not rejected.
+- Report grading shows the drawing you're about to send, with accepted strokes in ink and rejected ones in red.
+- Every screen has a 🔧 to open Settings, and Back returns you to where you were, mid-lesson or mid-review.
+- Choices in Settings, the stroke checker demo and the feedback form are compact joined buttons.
+- Back buttons and the 📣 🔧 buttons on Home sit on your thumb's side, and move over when you switch to left-handed.
+- Settings: with no Japanese voice, audio switches off with a clear warning and a button to check for voices again.
+
 ## 0.6.0 - 2026-12-22
 
 - New: pitch accent in phrases. A line over the kana marks where your voice goes high.

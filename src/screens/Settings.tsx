@@ -1,9 +1,10 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { GraderDemo } from "../components/GraderDemo";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
 import { PHRASES } from "../quiz/phrases";
+import { ROMAJI_RULES } from "./Phrases";
 import { speak, useJapaneseVoices } from "../speech";
 import {
   AUDIO_MODES,
@@ -18,24 +19,76 @@ import {
   saveSettings,
   type SpeakMoment,
   type SpeakOn,
-  type SpeakPreset,
-  type AudioMode,
-  type Hand,
-  type PitchMode,
-  type RomajiMode,
+  type Settings as SettingsValues,
   type TraceSpeed,
 } from "../settings";
+import { Segmented } from "../components/Segmented";
 import { DEFAULT_GRADER, GRADERS, graderById } from "../stroke/graders";
 
 const PREVIEW = kanaFor("あ");
 
-const PITCH_PREVIEW = PHRASES.find((p) => p.text === "ありがとうございます")!;
+const GRADER_OPTIONS: Record<string, { label: string }> = Object.fromEntries(
+  GRADERS.map((g) => [g.id, { label: g === DEFAULT_GRADER ? `${g.name} (recommended)` : g.name }]),
+);
+
+const PHRASE_PREVIEW = PHRASES.find((p) => p.text === "ありがとうございます")!;
+
+type RowProps<K extends string> = { label: string; options: Record<K, { label: string }>; value: K; onChange: (value: K) => void };
+
+// One setting on a single line: its name, then its choices as a compact segmented control.
+function SettingRow<K extends string>({ label, options, value, onChange }: RowProps<K>) {
+  return (
+    <div class="setting-row">
+      <span class="setting-label">{label}</span>
+      <Segmented label={label} options={options} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+type AudioProps = { settings: SettingsValues; onChange: (settings: SettingsValues) => void; onRecheck: () => void };
+
+// Audio on or off, the voice and when it speaks. With no Japanese voice, audio is switched off and On waits for a re-check.
+function AudioSettings({ settings, onChange, onRecheck }: AudioProps) {
+  const voices = useJapaneseVoices();
+  const missing = voices !== null && voices.length === 0;
+
+  useEffect(() => {
+    if (missing && settings.audio === "on") onChange({ ...settings, audio: "off" });
+  }, [missing]);
+
+  return (
+    <>
+      <h2 class="section-title">Audio</h2>
+      <p class="hint">Reads kana and phrases aloud with your browser's Japanese voice.</p>
+      <Segmented
+        label="Audio"
+        options={AUDIO_MODES}
+        value={settings.audio}
+        disabled={(audio) => audio === "on" && missing}
+        onChange={(audio) => onChange({ ...settings, audio })}
+      />
+      {voices === null && <p class="hint small">Looking for Japanese voices…</p>}
+      {missing && (
+        <div class="notice warning" role="alert">
+          <p>
+            <strong>No Japanese voice found</strong>, so audio is off. Add a Japanese voice in your device's text-to-speech
+            settings, or try another browser, then check again.
+          </p>
+          <button onClick={onRecheck}>Re-check voices</button>
+        </div>
+      )}
+      {voices && voices.length > 0 && settings.audio === "on" && (
+        <>
+          <VoicePicker voices={voices} voice={settings.voice} onChange={(voice) => onChange({ ...settings, voice })} />
+          <SpeakOnPicker speakOn={settings.speakOn} onChange={(speakOn) => onChange({ ...settings, speakOn })} />
+        </>
+      )}
+    </>
+  );
+}
 
 // Pick which installed Japanese voice speaks, and try it.
-function VoicePicker({ voice, onChange }: { voice: string; onChange: (voice: string) => void }) {
-  const voices = useJapaneseVoices();
-  if (voices === null) return <p class="hint small">Looking for Japanese voices…</p>;
-  if (voices.length === 0) return <p class="hint small">No Japanese voice found in this browser, so there's nothing to play.</p>;
+function VoicePicker({ voices, voice, onChange }: { voices: SpeechSynthesisVoice[]; voice: string; onChange: (voice: string) => void }) {
   return (
     <>
       <div class="actions">
@@ -63,13 +116,7 @@ function SpeakOnPicker({ speakOn, onChange }: { speakOn: SpeakOn; onChange: (spe
   return (
     <>
       <h3 class="section-subtitle">Spoken Feedback</h3>
-      <div class="actions" role="radiogroup" aria-label="Spoken Feedback">
-        {(Object.keys(SPEAK_PRESETS) as SpeakPreset[]).map((p) => (
-          <button role="radio" aria-checked={preset === p} class={preset === p ? "primary" : ""} onClick={() => onChange(SPEAK_PRESETS[p].speakOn)}>
-            {SPEAK_PRESETS[p].label}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Spoken Feedback" options={SPEAK_PRESETS} value={preset} onChange={(p) => onChange(SPEAK_PRESETS[p].speakOn)} />
       {!preset && <p class="hint small">Custom: picked under Detailed.</p>}
       <details class="speak-moments">
         <summary>Detailed</summary>
@@ -91,6 +138,7 @@ function SpeakOnPicker({ speakOn, onChange }: { speakOn: SpeakOn; onChange: (spe
 export function Settings({ onExit }: { onExit: () => void }) {
   const [settings, setSettings] = useState(loadSettings);
   const [run, setRun] = useState(0);
+  const [voiceChecks, setVoiceChecks] = useState(0);
 
   const change = (next: typeof settings) => {
     saveSettings(next);
@@ -113,107 +161,38 @@ export function Settings({ onExit }: { onExit: () => void }) {
 
       <h2 class="section-title">Stroke playback speed</h2>
       <p class="hint">How fast the stroke order plays when it's shown to you or replayed.</p>
-      <div class="actions" role="radiogroup" aria-label="Stroke playback speed">
-        {(Object.keys(TRACE_SPEEDS) as TraceSpeed[]).map((speed) => (
-          <button
-            role="radio"
-            aria-checked={settings.traceSpeed === speed}
-            class={settings.traceSpeed === speed ? "primary" : ""}
-            onClick={() => chooseSpeed(speed)}
-          >
-            {TRACE_SPEEDS[speed].label}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Stroke playback speed" options={TRACE_SPEEDS} value={settings.traceSpeed} onChange={chooseSpeed} />
       <div class="settings-preview" onClick={() => setRun(run + 1)} title="Tap to replay">
         <StrokeAnimation key={`${settings.traceSpeed}-${run}`} kana={PREVIEW} class="settings-demo" />
       </div>
       <p class="hint small">Tap the preview to play it again.</p>
 
       <h2 class="section-title">Handedness</h2>
-      <p class="hint">Puts the main button, like Next, on the side your thumb reaches most easily.</p>
-      <div class="actions" role="radiogroup" aria-label="Handedness">
-        {(Object.keys(HANDS) as Hand[]).map((hand) => (
-          <button
-            role="radio"
-            aria-checked={settings.hand === hand}
-            class={settings.hand === hand ? "primary" : ""}
-            onClick={() => change({ ...settings, hand })}
-          >
-            {HANDS[hand].label}
-          </button>
-        ))}
-      </div>
+      <p class="hint">Puts the main button, like Next, and Back on the side your thumb reaches most easily.</p>
+      <Segmented label="Handedness" options={HANDS} value={settings.hand} onChange={(hand) => change({ ...settings, hand })} />
 
-      <h2 class="section-title">Romaji in phrases</h2>
-      <p class="hint">When to show the romaji under phrases. The missing kana's sound stays hidden until you tap it or answer.</p>
-      <div class="actions" role="radiogroup" aria-label="Romaji in phrases">
-        {(Object.keys(ROMAJI_MODES) as RomajiMode[]).map((romaji) => (
-          <button
-            role="radio"
-            aria-checked={settings.romaji === romaji}
-            class={settings.romaji === romaji ? "primary" : ""}
-            onClick={() => change({ ...settings, romaji })}
-          >
-            {ROMAJI_MODES[romaji].label}
-          </button>
-        ))}
-      </div>
+      <section class="settings-group" aria-labelledby="phrases-settings">
+        <h2 class="section-title" id="phrases-settings">
+          Phrases
+        </h2>
+        <div class="phrase-preview">
+          {([false, true] as const).map((answered) => (
+            <figure>
+              <PhraseRuby phrase={PHRASE_PREVIEW} romaji={ROMAJI_RULES[settings.romaji].shown(answered, false)} pitch={settings.pitch === "shown"} />
+              <figcaption class="hint small">{answered ? "After answering" : "While answering"}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <SettingRow label="Romaji" options={ROMAJI_MODES} value={settings.romaji} onChange={(romaji) => change({ ...settings, romaji })} />
+        <SettingRow label="Pitch accent" options={PITCH_MODES} value={settings.pitch} onChange={(pitch) => change({ ...settings, pitch })} />
+        <p class="hint small">The line over the kana marks where your voice goes high. The missing kana's sound stays hidden until you tap it or answer.</p>
+      </section>
 
-      <h2 class="section-title">Pitch accent in phrases</h2>
-      <p class="hint">A line over the kana marks where your voice goes high. No line means low.</p>
-      <div class="actions" role="radiogroup" aria-label="Pitch accent in phrases">
-        {(Object.keys(PITCH_MODES) as PitchMode[]).map((pitch) => (
-          <button
-            role="radio"
-            aria-checked={settings.pitch === pitch}
-            class={settings.pitch === pitch ? "primary" : ""}
-            onClick={() => change({ ...settings, pitch })}
-          >
-            {PITCH_MODES[pitch].label}
-          </button>
-        ))}
-      </div>
-      <p class="pitch-preview">
-        <PhraseRuby phrase={PITCH_PREVIEW} pitch={settings.pitch === "shown"} />
-      </p>
-
-      <h2 class="section-title">Audio</h2>
-      <p class="hint">Reads kana and phrases aloud with your browser's Japanese voice.</p>
-      <div class="actions" role="radiogroup" aria-label="Audio">
-        {(Object.keys(AUDIO_MODES) as AudioMode[]).map((audio) => (
-          <button
-            role="radio"
-            aria-checked={settings.audio === audio}
-            class={settings.audio === audio ? "primary" : ""}
-            onClick={() => change({ ...settings, audio })}
-          >
-            {AUDIO_MODES[audio].label}
-          </button>
-        ))}
-      </div>
-      {settings.audio === "on" && (
-        <>
-          <VoicePicker voice={settings.voice} onChange={(voice) => change({ ...settings, voice })} />
-          <SpeakOnPicker speakOn={settings.speakOn} onChange={(speakOn) => change({ ...settings, speakOn })} />
-        </>
-      )}
+      <AudioSettings key={voiceChecks} settings={settings} onChange={change} onRecheck={() => setVoiceChecks(voiceChecks + 1)} />
 
       <h2 class="section-title">Stroke checking</h2>
       <p class="hint">How each stroke you write is judged. Pick one and trace below to feel the difference.</p>
-      <div class="actions" role="radiogroup" aria-label="Stroke checking">
-        {GRADERS.map((grader) => (
-          <button
-            role="radio"
-            aria-checked={settings.grader === grader.id}
-            class={settings.grader === grader.id ? "primary" : ""}
-            onClick={() => change({ ...settings, grader: grader.id })}
-          >
-            {grader.name}
-            {grader === DEFAULT_GRADER && " (recommended)"}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Stroke checking" options={GRADER_OPTIONS} value={settings.grader} onChange={(grader) => change({ ...settings, grader })} />
       <GraderDemo grader={graderById(settings.grader)} />
     </section>
   );

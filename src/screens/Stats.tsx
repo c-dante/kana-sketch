@@ -1,3 +1,4 @@
+import { SettingsButton } from "../components/SettingsButton";
 import { ALL_KANA } from "../data/kana";
 import type { Profile } from "../profile/profile";
 import { MISTAKE_REASONS, type CharStats } from "../stats/stats";
@@ -33,7 +34,10 @@ export function Stats({ profile, onExit }: { profile: Profile; onExit: () => voi
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">Stats</span>
+        <span class="header-end">
+          <span class="step-label">Stats</span>
+          <SettingsButton />
+        </span>
       </header>
 
       {rows.length === 0 ? (
