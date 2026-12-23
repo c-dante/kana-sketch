@@ -90,12 +90,18 @@ function judge(input: StrokeInput): Judgement {
       reason: "direction",
       notes: [{ message: "Right shape, wrong direction. Start from the circle.", mark: { kind: "spot", at: target[0]! } }],
     };
-  const later = input.references.slice(input.accepted.length + 1);
-  if (later.some((stroke) => fits(sampled, resample(stroke))))
+  const next = input.accepted.length;
+  const later = input.references.slice(next + 1).findIndex((stroke) => fits(sampled, resample(stroke)));
+  if (later >= 0)
     return {
       ok: false,
       reason: "order",
-      notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: { kind: "spot", at: target[0]! } }],
+      notes: [
+        {
+          message: `That's stroke ${next + later + 2}. Draw stroke ${next + 1} first; it starts at the circle.`,
+          mark: { kind: "spot", at: target[0]! },
+        },
+      ],
     };
   if (shapeFits(sampled, target))
     return {

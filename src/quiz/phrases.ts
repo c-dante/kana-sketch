@@ -7,14 +7,31 @@ export const PART_KINDS = ["noun", "verb", "adjective", "adverb", "particle", "c
 
 export type PartKind = (typeof PART_KINDS)[number];
 
-export type Part = { text: string; romaji: string; kind: PartKind };
+// Particles and です join the word before them when it comes to pitch.
+const ATTACHED: PartKind[] = ["particle", "copula"];
+
+// A part's accent: for each romaji word, the mora after which the pitch drops (kanjium's numbering), 0 for none.
+export type Part = { text: string; romaji: string; kind: PartKind; accents: number[] };
+
+export const CATEGORIES = {
+  basics: "basic",
+  konbini: "konbini",
+  restaurant: "restaurant",
+  travel: "travel",
+  transit: "transit",
+  sightseeing: "sightseeing",
+} as const;
+
+export type Category = keyof typeof CATEGORIES;
+
+export type PhraseFilter = Category | "all";
 
 // A stretch of the translation and the indexes of the parts it translates; empty when it stands for nothing in particular.
 export type GlossSegment = { text: string; parts: number[] };
 
-export type Phrase = { text: string; romaji: string; meaning: string; gloss: GlossSegment[]; parts: Part[] };
+export type Phrase = { text: string; romaji: string; meaning: string; gloss: GlossSegment[]; parts: Part[]; categories: Category[] };
 
-type PhraseEntry = { meaning: string; parts: string[][] };
+type PhraseEntry = { meaning: string; parts: string[][]; categories?: string[] };
 
 const LINK = /\[([^\]|]+)\|([\d,]+)\]/g;
 
@@ -35,18 +52,30 @@ function parseGloss(meaning: string, partCount: number): GlossSegment[] {
   return segments;
 }
 
-// A phrase from its [kana, romaji, kind] parts, failing on a kind the app doesn't colour.
-export function phraseFrom({ meaning, parts }: PhraseEntry): Phrase {
-  const built = parts.map(([text = "", romaji = "", kind = ""]) => {
+// Accents written as "0" or "2 4", one per romaji word, failing on anything that isn't a whole number.
+function parseAccents(text: string, accents: string): number[] {
+  if (!accents.trim()) return [];
+  const numbers = accents.trim().split(/\s+/).map(Number);
+  if (numbers.some((n) => !Number.isInteger(n) || n < 0))
+    throw new Error(`"${text}" has accent "${accents}"; write one whole number per romaji word, e.g. "0" or "2 4", in src/data/phrases.json`);
+  return numbers;
+}
+
+// A phrase from its [kana, romaji, kind, accents] parts, failing on a kind the app doesn't colour or an unknown category.
+export function phraseFrom({ meaning, parts, categories = [] }: PhraseEntry): Phrase {
+  const built = parts.map(([text = "", romaji = "", kind = "", accents = ""]) => {
     if (!PART_KINDS.includes(kind as PartKind))
       throw new Error(`"${text}" has unknown part kind "${kind}"; use one of ${PART_KINDS.join(", ")} in src/data/phrases.json`);
-    return { text, romaji, kind: kind as PartKind };
+    return { text, romaji, kind: kind as PartKind, accents: parseAccents(text, accents) };
   });
+  const unknown = categories.find((c) => !(c in CATEGORIES));
+  if (unknown) throw new Error(`"${meaning}" has unknown category "${unknown}"; use one of ${Object.keys(CATEGORIES).join(", ")} in src/data/phrases.json`);
   const gloss = parseGloss(meaning, built.length);
   return {
     gloss,
     meaning: gloss.map((s) => s.text).join(""),
     parts: built,
+    categories: categories as Category[],
     text: built.map((p) => p.text).join(""),
     romaji: built.map((p) => p.romaji).join(" "),
   };
@@ -72,9 +101,11 @@ export const kanaIn = (phrase: Phrase) => [...new Set([...phrase.text].filter((c
 
 const newKanaIn = (phrase: Phrase, deck: Deck) => kanaIn(phrase).filter((c) => !deck[c]).length;
 
-// Up to `size` phrases, those with the fewest new kana first, in random order otherwise.
-export const phraseQueue = (deck: Deck, size: number, random = Math.random) =>
-  shuffle(PHRASES, random)
+export const phrasesIn = (filter: PhraseFilter) => (filter === "all" ? PHRASES : PHRASES.filter((p) => p.categories.includes(filter)));
+
+// Up to `size` phrases from the filter, those with the fewest new kana first, in random order otherwise.
+export const phraseQueue = (deck: Deck, size: number, filter: PhraseFilter = "all", random = Math.random) =>
+  shuffle(phrasesIn(filter), random)
     .sort((a, b) => newKanaIn(a, deck) - newKanaIn(b, deck))
     .slice(0, size);
 
@@ -82,6 +113,7 @@ export const phraseQueue = (deck: Deck, size: number, random = Math.random) =>
 export type Syllable = { start: number; end: number; romaji: string; kind: PartKind; part: number; spaceBefore: boolean };
 
 const SMALL_Y: Record<string, string> = { ゃ: "a", ゅ: "u", ょ: "o", ャ: "a", ュ: "u", ョ: "o" };
+const SMALL_VOWEL: Record<string, string> = { ァ: "a", ィ: "i", ゥ: "u", ェ: "e", ォ: "o" };
 const SOKUON = new Set(["っ", "ッ"]);
 const LONG_VOWEL = "ー";
 const VOWELS = "aeiou";
@@ -100,8 +132,10 @@ function readings(chars: string[], i: number, rest: string): { length: number; r
   if (char === LONG_VOWEL) return { length: 1, romaji: rest[0] && VOWELS.includes(rest[0]) ? [rest[0]] : [] };
   if (!TAUGHT.has(char)) throw new Error(`"${char}" has no romaji rule; add it to src/quiz/phrases.ts or reword the phrase`);
   const plain = [kanaFor(char).romaji, ...(ALSO_READ[char] ?? [])];
-  const vowel = SMALL_Y[chars[i + 1] ?? ""];
-  return vowel ? { length: 2, romaji: plain.map((r) => contracted(r, vowel)) } : { length: 1, romaji: plain };
+  const next = chars[i + 1] ?? "";
+  if (SMALL_Y[next]) return { length: 2, romaji: plain.map((r) => contracted(r, SMALL_Y[next]!)) };
+  if (SMALL_VOWEL[next]) return { length: 2, romaji: plain.map((r) => (r.slice(0, -1) || "w") + SMALL_VOWEL[next]) };
+  return { length: 1, romaji: plain };
 }
 
 // Split a phrase into syllables by lining its romaji up with its kana, failing on data that doesn't line up.
@@ -130,6 +164,40 @@ export function syllables(phrase: Phrase): Syllable[] {
     offset += chars.length;
   }
   return result;
+}
+
+// Whether the mora at `position` (from 1) of a word is high, given the mora its pitch drops after (0 for none).
+const isHigh = (position: number, accent: number) => (accent === 1 ? position === 1 : position > 1 && (accent === 0 || position <= accent));
+
+// The start of every high syllable, by Tokyo pitch rules: each word rises after its first mora unless it drops right
+// after it, and particles and です carry on the word before them.
+export function highSyllables(phrase: Phrase): Set<number> {
+  const all = syllables(phrase);
+  const groups: { syllables: Syllable[]; accent: number }[] = [];
+  for (const [index, part] of phrase.parts.entries()) {
+    const mine = all.filter((s) => s.part === index);
+    const romajiWords: Syllable[][] = [];
+    for (const [i, s] of mine.entries()) {
+      if (i === 0 || s.spaceBefore) romajiWords.push([]);
+      romajiWords.at(-1)!.push(s);
+    }
+    const previous = groups.at(-1);
+    if (ATTACHED.includes(part.kind) && previous) {
+      const accent = part.accents[0] ?? 0;
+      if (previous.accent === 0 && accent > 0) previous.accent = previous.syllables.length + accent;
+      previous.syllables.push(...mine);
+      continue;
+    }
+    if (part.accents.length !== romajiWords.length)
+      throw new Error(`"${part.text}" needs ${romajiWords.length} accent(s), one per romaji word, but has "${part.accents.join(" ")}"; add them from kanjium in src/data/phrases.json`);
+    for (const [i, word] of romajiWords.entries()) {
+      const accent = part.accents[i]!;
+      if (accent > word.length)
+        throw new Error(`"${part.text}" drops after mora ${accent}, but its word has only ${word.length}; fix it in src/data/phrases.json`);
+      groups.push({ syllables: word, accent });
+    }
+  }
+  return new Set(groups.flatMap(({ syllables, accent }) => syllables.filter((_, i) => isHigh(i + 1, accent)).map((s) => s.start)));
 }
 
 // The phrase's syllables grouped by part, so each word stays whole (おねがいします never splits).

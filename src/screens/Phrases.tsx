@@ -1,10 +1,10 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { PhraseRuby } from "../components/PhraseText";
 import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { blankIndex, needsHint, spokenAs, type Phrase } from "../quiz/phrases";
 import { loadSettings, type RomajiMode } from "../settings";
-import { speak, useJapaneseVoice } from "../speech";
+import { speakAt, useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
 
 type Props = {
@@ -42,14 +42,19 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const [missed, setMissed] = useState<Set<Phrase>>(new Set());
   const [shown, setShown] = useState(NOTHING_SHOWN);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const romajiRule = ROMAJI_RULES[useMemo(() => loadSettings().romaji, [])];
-  const voice = useJapaneseVoice();
+  const settings = useMemo(loadSettings, []);
+  const romajiRule = ROMAJI_RULES[settings.romaji];
+  const speaker = useSpeaker("Hear the phrase");
   const current = queue[0];
   const chars = current ? [...current.text] : [];
   const blank = useMemo(() => (current ? blankIndex(current, deck) : 0), [card]);
   const answer = chars[blank]!;
   const spoken = useMemo(() => (current ? spokenAs(current, blank) : null), [card]);
   const choices = useMemo(() => (current && spoken ? pickChoices(answer, Object.keys(deck), Math.random, spoken.soundsAlike) : []), [card]);
+
+  useEffect(() => {
+    if (current && speaker.state === "ready") speakAt("askPhrase", current.text);
+  }, [card, speaker.state]);
 
   if (!current) {
     return (
@@ -78,7 +83,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       setUnlocked(answer);
       onLearned(answer);
     }
-    speak(current.text);
+    speakAt("revealPhrase", current.text);
   };
 
   const nextCard = () => {
@@ -110,6 +115,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         <PhraseRuby
           phrase={current}
           romaji={romajiShown}
+          pitch={settings.pitch === "shown"}
           blank={{
             index: blank,
             revealed: Boolean(picked),
@@ -123,12 +129,12 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       <div class="phrase-tools">
         <button
           class="icon-button"
-          onClick={() => speak(current.text)}
-          disabled={!voice}
-          aria-label={voice ? "Hear the phrase" : "No Japanese voice available"}
-          title={voice ? "Hear the phrase" : "No Japanese voice is installed for this browser"}
+          onClick={() => speaker.press(current.text)}
+          disabled={speaker.disabled}
+          aria-label={speaker.title}
+          title={speaker.title}
         >
-          <span aria-hidden="true">{voice ? "🔊" : "🔇"}</span>
+          <span aria-hidden="true">{speaker.icon}</span>
         </button>
         {romajiRule.canAsk && (
           <button class="icon-button" aria-pressed={romajiShown} disabled={Boolean(picked)} onClick={() => toggle("romaji")} title="Show the romaji">

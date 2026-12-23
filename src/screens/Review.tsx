@@ -2,7 +2,8 @@ import { useState } from "preact/hooks";
 import { DrawPad } from "../components/DrawPad";
 import { SpeakButton } from "../components/SpeakButton";
 import { kanaFor, type Kana } from "../data/kana";
-import { totalMistakes, type MistakeTally } from "../stats/stats";
+import { speakAt } from "../speech";
+import { failingMistakes, type MistakeTally } from "../stats/stats";
 
 export const PASS_MAX_MISTAKES = 1;
 
@@ -65,7 +66,7 @@ export function Review({ title, initialQueue, next, onGrade, exitWhenDone = fals
   };
 
   const judge = (tally: MistakeTally) => {
-    const mistakes = totalMistakes(tally);
+    const mistakes = failingMistakes(tally);
     const remembered = mistakes <= PASS_MAX_MISTAKES;
     const relearning = phase.name === "recall";
     if (!relearning) {
@@ -73,6 +74,7 @@ export function Review({ title, initialQueue, next, onGrade, exitWhenDone = fals
       if (!remembered) setMissed(new Set(missed).add(current));
     }
     setPhase({ name: "result", result: { remembered, mistakes, relearning, extra } });
+    speakAt("revealKana", current);
   };
 
   const giveUp = () => {
@@ -109,7 +111,7 @@ export function Review({ title, initialQueue, next, onGrade, exitWhenDone = fals
         </span>
       </header>
 
-      <SpeakButton kana={kana} playKey={pad} />
+      <SpeakButton kana={kana} autoplay={phase.name === "write" ? "askKana" : "traceKana"} playKey={pad} />
 
       {phase.name === "trace" ? (
         <DrawPad

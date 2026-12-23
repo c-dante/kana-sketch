@@ -1,11 +1,14 @@
 import type { ComponentChildren } from "preact";
 import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
+import { KanaGrid } from "../components/KanaGrid";
 import { Tabs } from "../components/Tabs";
-import { hasMarks, KANA_BY_SCRIPT, kanaFor, type Kana, type Script } from "../data/kana";
-import { PAGE_LABELS, PAGES, type Page } from "../pages";
-import { PHRASES, type Phrase } from "../quiz/phrases";
+import { kanaFor, type Kana, type Script } from "../data/kana";
+import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
+import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
 import { loadSettings } from "../settings";
+import { useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
+import { feedbackEnabled } from "../feedback-client";
 import { APP_COMMIT, APP_VERSION } from "../version";
 
 type Props = {
@@ -13,6 +16,8 @@ type Props = {
   page: Page;
   onPage: (page: Page) => void;
   next: Kana | undefined;
+  filter: PhraseFilter;
+  onFilter: (filter: PhraseFilter) => void;
   onPhrases: () => void;
   due: string[];
   onLearn: () => void;
@@ -25,12 +30,8 @@ type Props = {
   onTips: () => void;
   onSettings: () => void;
   onChangelog: () => void;
+  onFeedback: () => void;
 };
-
-const GRID_SECTIONS: { label: string; keep: (kana: Kana) => boolean }[] = [
-  { label: "progress", keep: (kana) => !hasMarks(kana) },
-  { label: "diacritics progress", keep: hasMarks },
-];
 
 type PageView = { primary: ComponentChildren; body: ComponentChildren; script?: Script };
 
@@ -56,59 +57,77 @@ function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcard
         </button>
       </>
     ),
-    body: GRID_SECTIONS.map(({ label, keep }) => (
-      <div key={label} class="grid" aria-label={`${script} ${label}`}>
-        {KANA_BY_SCRIPT[script].filter(keep).map((k) => {
+    body: (
+      <KanaGrid
+        script={script}
+        onPick={onPick}
+        tile={(k) => {
           const box = deck[k.char]?.box;
-          return (
-            <button
-              class={`tile ${box ? `box-${box}` : "unlearned"}`}
-              onClick={() => onPick(k.char)}
-              title={box ? `Sketch ${k.romaji} (box ${box} of 5)` : `Learn ${k.romaji}`}
-            >
-              <span class="tile-char">{k.char}</span>
-              <span class="tile-romaji">{k.romaji}</span>
-            </button>
-          );
-        })}
-      </div>
-    )),
+          return box ? { class: `box-${box}`, title: `Sketch ${k.romaji} (box ${box} of 5)` } : { class: "unlearned", title: `Learn ${k.romaji}` };
+        }}
+      />
+    ),
   };
 }
 
-// One phrase and its translation, where tapping a word highlights its match on the other side.
-function PhraseRow({ phrase, romaji }: { phrase: Phrase; romaji: boolean }) {
-  const taps = useTaps(phrase);
+// Phrases beside their translations, each with a speak button, where tapping a word highlights its match on the other
+// side, one word at a time.
+function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: boolean; pitch: boolean }) {
+  const tapsFor = useTaps();
+  const speaker = useSpeaker("Hear the phrase");
   return (
-    <tr>
-      <td>
-        <PhraseRuby phrase={phrase} romaji={romaji} taps={taps} />
-      </td>
-      <td class="phrase-table-meaning">
-        <Gloss phrase={phrase} taps={taps} />
-      </td>
-    </tr>
+    <table class="phrase-table">
+      <tbody>
+        {phrases.map((phrase) => {
+          const taps = tapsFor(phrase);
+          return (
+            <tr>
+              <td class="phrase-table-speak">
+                <button
+                  class="icon-button"
+                  onClick={() => speaker.press(phrase.text)}
+                  disabled={speaker.disabled}
+                  aria-label={`${speaker.title}: ${phrase.text}`}
+                  title={speaker.title}
+                >
+                  <span aria-hidden="true">{speaker.icon}</span>
+                </button>
+              </td>
+              <td>
+                <PhraseRuby phrase={phrase} romaji={romaji} pitch={pitch} taps={taps} />
+              </td>
+              <td class="phrase-table-meaning">
+                <Gloss phrase={phrase} taps={taps} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
-// The phrases page: practise phrases, which bring in new kana, and a list of them all with romaji and meaning.
-function phrasesView({ onPhrases }: Props): PageView {
-  const romaji = loadSettings().romaji !== "hidden";
+const FILTER_LABELS: Record<PhraseFilter, string> = { all: "all", ...CATEGORIES };
+
+// The phrases page: pick a category, practise its phrases, which bring in new kana, and list them with romaji and meaning.
+function phrasesView({ filter, onFilter, onPhrases }: Props): PageView {
+  const { romaji, pitch } = loadSettings();
   return {
     primary: (
       <button class="primary" onClick={onPhrases}>
-        Practice phrases
+        Practice {filter === "all" ? "" : `${CATEGORIES[filter]} `}phrases
       </button>
     ),
     body: (
       <>
-        <table class="phrase-table">
-          <tbody>
-            {PHRASES.map((phrase) => (
-              <PhraseRow phrase={phrase} romaji={romaji} />
-            ))}
-          </tbody>
-        </table>
+        <div class="chips" role="radiogroup" aria-label="Phrase category">
+          {PHRASE_FILTERS.map((option) => (
+            <button role="radio" aria-checked={filter === option} class="chip" onClick={() => onFilter(option)}>
+              {FILTER_LABELS[option]}
+            </button>
+          ))}
+        </div>
+        <PhraseTable phrases={phrasesIn(filter)} romaji={romaji !== "hidden"} pitch={pitch === "shown"} />
         <PartLegend />
       </>
     ),
@@ -117,12 +136,24 @@ function phrasesView({ onPhrases }: Props): PageView {
 
 // Dashboard: the scheduled review and flash cards for every learned character on top, then the open tab's own learning.
 export function Home(props: Props) {
-  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onSettings, onChangelog } = props;
+  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onSettings, onChangelog, onFeedback } = props;
   const hasLearned = Object.keys(deck).length > 0;
   const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
   return (
     <section class="screen" data-script={view.script}>
-      <h1 class="title">Kana Sketch</h1>
+      <header class="home-header">
+        <h1 class="title">Kana Sketch</h1>
+        <nav class="home-icons">
+          {feedbackEnabled && (
+            <button class="icon-link" onClick={onFeedback} aria-label="Send feedback" title="Send feedback">
+              <span aria-hidden="true">📣</span>
+            </button>
+          )}
+          <button class="icon-link" onClick={onSettings} aria-label="Settings" title="Settings">
+            <span aria-hidden="true">🔧</span>
+          </button>
+        </nav>
+      </header>
       <div class="actions" aria-label="Every learned kana">
         <button class={due.length ? "primary" : ""} onClick={onReview} disabled={due.length === 0}>
           Review · {due.length} due
@@ -142,9 +173,6 @@ export function Home(props: Props) {
         </button>
         <button class="link" onClick={onTransfer}>
           Transfer progress
-        </button>
-        <button class="link" onClick={onSettings}>
-          Settings
         </button>
         {import.meta.env.DEV && (
           <a class="link" href="grader.html">
@@ -169,6 +197,10 @@ export function Home(props: Props) {
         <p>
           Stroke data from <a href="https://kanjivg.tagaini.net">KanjiVG</a> by Ulrich Apel, licensed{" "}
           <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.
+        </p>
+        <p>
+          Pitch accents from <a href="https://github.com/mifunetoshiro/kanjium">Kanjium</a>, licensed{" "}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
         </p>
       </footer>
     </section>

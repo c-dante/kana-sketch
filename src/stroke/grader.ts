@@ -13,7 +13,10 @@ export type Fix = { kind: "rotate"; degrees: number } | { kind: "shift"; by: Poi
 
 export type Note = { message: string; mark?: Mark; fix?: Fix };
 
-export type Judgement = { ok: true; notes: Note[] } | { ok: false; reason: MistakeReason; notes: [Note, ...Note[]] };
+// `rewind` is how many already-accepted strokes the mistake shows were wrong too, as when two strokes were swapped.
+export type Judgement =
+  | { ok: true; notes: Note[] }
+  | { ok: false; reason: MistakeReason; notes: [Note, ...Note[]]; rewind?: number };
 
 // The ゛ or ゜ strokes at the end of a character, from stroke index `first` on.
 export type Diacritics = { kind: "dakuten" | "handakuten"; first: number };

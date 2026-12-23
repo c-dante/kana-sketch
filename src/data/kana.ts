@@ -1,6 +1,6 @@
-import hiraganaList from "./hiragana.json";
-import katakanaList from "./katakana.json";
-import strokeData from "./strokes.json";
+import hiraganaList from "./hiragana.json" with { type: "json" };
+import katakanaList from "./katakana.json" with { type: "json" };
+import strokeData from "./strokes.json" with { type: "json" };
 import type { Diacritics } from "../stroke/grader";
 
 export type Script = "hiragana" | "katakana";
@@ -35,6 +35,24 @@ export const ALL_CHARS = ALL_KANA.map((k) => k.char);
 export const lessonOrder = (script: Script) => KANA_BY_SCRIPT[script].map((k) => k.char);
 
 export const hasMarks = (kana: Kana) => kana.base !== kana.char;
+
+export const VOWELS = ["a", "i", "u", "e", "o"] as const;
+
+// Kana in chart order laid out as a gojūon table, one row per consonant and one column per vowel, with null where a row
+// has no kana (や _ ゆ _ よ). ん, with no vowel, starts a row of its own.
+export function chartCells(kana: Kana[]): (Kana | null)[] {
+  const cells: (Kana | null)[] = [];
+  let column: number = VOWELS.length;
+  for (const k of kana) {
+    const vowel = VOWELS.indexOf(k.romaji.at(-1) as (typeof VOWELS)[number]);
+    const target = Math.max(vowel, 0);
+    if (vowel < 0 || target <= column) while (cells.length % VOWELS.length) cells.push(null);
+    while (cells.length % VOWELS.length < target) cells.push(null);
+    cells.push(k);
+    column = vowel < 0 ? VOWELS.length : target;
+  }
+  return cells;
+}
 
 // Look up a kana by character, failing loudly on unknown input.
 export function kanaFor(char: string): Kana {

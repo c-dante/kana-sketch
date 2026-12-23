@@ -1,45 +1,392 @@
 [
-  { "meaning": "[Thanks|0]", "parts": [["ありがとう", "arigatou", "expression"]] },
-  { "meaning": "[Excuse me|0] / [Sorry|0]", "parts": [["すみません", "sumimasen", "expression"]] },
-  { "meaning": "[Please|0]", "parts": [["おねがいします", "onegai shimasu", "expression"]] },
-  { "meaning": "[Hello|0]", "parts": [["こんにちは", "konnichiwa", "expression"]] },
-  { "meaning": "[Nice to meet you|0]", "parts": [["はじめまして", "hajimemashite", "expression"]] },
-  { "meaning": "[Good morning|0]", "parts": [["おはようございます", "ohayou gozaimasu", "expression"]] },
-  { "meaning": "[Good evening|0]", "parts": [["こんばんは", "konbanwa", "expression"]] },
-  { "meaning": "[Thank you|0]", "parts": [["ありがとうございます", "arigatou gozaimasu", "expression"]] },
-  { "meaning": "Said before eating", "parts": [["いただきます", "itadakimasu", "expression"]] },
-  { "meaning": "[Thank you for the meal|0]", "parts": [["ごちそうさまでした", "gochisousama deshita", "expression"]] },
-  { "meaning": "[I don't understand|0]", "parts": [["わかりません", "wakarimasen", "verb"]] },
+  { "meaning": "[Thanks|0]", "categories": ["basics"], "parts": [["ありがとう", "arigatou", "expression", "2"]] },
+  { "meaning": "[Excuse me|0] / [Sorry|0]", "categories": ["basics"], "parts": [["すみません", "sumimasen", "expression", "4"]] },
+  { "meaning": "[Please|0]", "categories": ["basics"], "parts": [["おねがいします", "onegai shimasu", "expression", "0 2"]] },
+  { "meaning": "[Hello|0]", "categories": ["basics"], "parts": [["こんにちは", "konnichiwa", "expression", "5"]] },
+  { "meaning": "[Nice to meet you|0]", "categories": ["basics"], "parts": [["はじめまして", "hajimemashite", "expression", "4"]] },
+  { "meaning": "[Good morning|0]", "categories": ["basics"], "parts": [["おはようございます", "ohayou gozaimasu", "expression", "0 4"]] },
+  { "meaning": "[Good evening|0]", "categories": ["basics"], "parts": [["こんばんは", "konbanwa", "expression", "5"]] },
+  { "meaning": "[Thank you|0]", "categories": ["basics"], "parts": [["ありがとうございます", "arigatou gozaimasu", "expression", "2 4"]] },
+  { "meaning": "[Goodbye|0]", "categories": ["basics"], "parts": [["さようなら", "sayounara", "expression", "4"]] },
+  { "meaning": "[Good night|0]", "categories": ["basics"], "parts": [["おやすみなさい", "oyasuminasai", "expression", "6"]] },
+  { "meaning": "[I'm sorry|0]", "categories": ["basics"], "parts": [["ごめんなさい", "gomennasai", "expression", "5"]] },
+  { "meaning": "[Yes|0]", "categories": ["basics"], "parts": [["はい", "hai", "expression", "1"]] },
+  { "meaning": "[I don't understand|0]", "categories": ["basics"], "parts": [["わかりません", "wakarimasen", "verb", "4"]] },
   {
-    "meaning": "[How much|0] [is it|1][?|2]",
-    "parts": [["いくら", "ikura", "noun"], ["です", "desu", "copula"], ["か", "ka", "particle"]]
+    "meaning": "[I'm OK|0,1] / [No thanks|0,1]",
+    "categories": ["basics", "konbini"],
+    "parts": [["だいじょうぶ", "daijoubu", "adjective", "3"], ["です", "desu", "copula", "1"]]
   },
-  {
-    "meaning": "[This one|0], [please|2]",
-    "parts": [["これ", "kore", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
-  },
-  { "meaning": "[I'm OK|0,1] / [No thanks|0,1]", "parts": [["だいじょうぶ", "daijoubu", "adjective"], ["です", "desu", "copula"]] },
   {
     "meaning": "[Once|1] [more|0], [please|2]",
-    "parts": [["もう", "mou", "adverb"], ["いちど", "ichido", "noun"], ["おねがいします", "onegai shimasu", "expression"]]
+    "categories": ["basics"],
+    "parts": [["もう", "mou", "adverb", "1"], ["いちど", "ichido", "noun", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
   },
   {
-    "meaning": "[Where|2] [is|3] [the toilet|0][?|4]",
+    "meaning": "[Slowly|0], [please|1]",
+    "categories": ["basics"],
+    "parts": [["ゆっくり", "yukkuri", "adverb", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Do you speak|2] [English|0][?|3]",
+    "categories": ["basics"],
+    "parts": [["えいご", "eigo", "noun", "0"], ["を", "o", "particle"], ["はなせます", "hanasemasu", "verb", "4"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[What|2] [is|3] [this|0][?|4]",
+    "categories": ["basics", "sightseeing"],
     "parts": [
-      ["トイレ", "toire", "noun"],
+      ["これ", "kore", "noun", "0"],
       ["は", "wa", "particle"],
-      ["どこ", "doko", "noun"],
-      ["です", "desu", "copula"],
+      ["なん", "nan", "noun", "1"],
+      ["です", "desu", "copula", "1"],
       ["か", "ka", "particle"]
     ]
   },
   {
-    "meaning": "[A coffee|0], [please|2]",
-    "parts": [["コーヒー", "koohii", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
+    "meaning": "[Where|2] [is|3] [the toilet|0][?|4]",
+    "categories": ["basics"],
+    "parts": [
+      ["トイレ", "toire", "noun", "1"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  { "meaning": "[Welcome|0] (heard in shops)", "categories": ["konbini", "restaurant"], "parts": [["いらっしゃいませ", "irasshaimase", "expression", "6"]] },
+  {
+    "meaning": "[How much|0] [is it|1][?|2]",
+    "categories": ["konbini"],
+    "parts": [["いくら", "ikura", "noun", "1"], ["です", "desu", "copula", "1"], ["か", "ka", "particle"]]
   },
   {
-    "meaning": "[The menu|0], [please|2]",
-    "parts": [["メニュー", "menyuu", "noun"], ["を", "o", "particle"], ["ください", "kudasai", "verb"]]
+    "meaning": "[This one|0], [please|2]",
+    "categories": ["konbini", "restaurant"],
+    "parts": [["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
-  { "meaning": "[Welcome|0] (heard in shops)", "parts": [["いらっしゃいませ", "irasshaimase", "expression"]] }
+  {
+    "meaning": "[A coffee|0], [please|2]",
+    "categories": ["konbini", "restaurant"],
+    "parts": [["コーヒー", "koohii", "noun", "3"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[Do you need|2] [a bag|0][?|3]",
+    "categories": ["konbini"],
+    "parts": [["ふくろ", "fukuro", "noun", "3"], ["は", "wa", "particle"], ["いります", "irimasu", "verb", "3"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[Shall I heat it up|0][?|1]",
+    "categories": ["konbini"],
+    "parts": [["あたためます", "atatamemasu", "verb", "5"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[Do you need|2] [a receipt|0][?|3]",
+    "categories": ["konbini"],
+    "parts": [["レシート", "reshiito", "noun", "2"], ["は", "wa", "particle"], ["いります", "irimasu", "verb", "3"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[By card|0,1], [please|2]",
+    "categories": ["konbini", "restaurant"],
+    "parts": [["カード", "kaado", "noun", "1"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[In cash|0,1], [please|2]",
+    "categories": ["konbini"],
+    "parts": [["げんきん", "genkin", "noun", "3"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  { "meaning": "Said before eating", "categories": ["restaurant"], "parts": [["いただきます", "itadakimasu", "expression", "5"]] },
+  { "meaning": "[Thank you for the meal|0]", "categories": ["restaurant"], "parts": [["ごちそうさまでした", "gochisousama deshita", "expression", "0 1"]] },
+  { "meaning": "[Table for one|0,1]", "categories": ["restaurant"], "parts": [["ひとり", "hitori", "noun", "2"], ["です", "desu", "copula", "1"]] },
+  { "meaning": "[Table for two|0,1]", "categories": ["restaurant"], "parts": [["ふたり", "futari", "noun", "3"], ["です", "desu", "copula", "1"]] },
+  {
+    "meaning": "[The menu|0], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["メニュー", "menyuu", "noun", "1"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[Water|0], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["みず", "mizu", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[The check|0], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["おかいけい", "okaikei", "noun", "0"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Separate checks|0,1], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["べつべつ", "betsubetsu", "noun", "0"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Can I use|2] [a card|0][?|3]",
+    "categories": ["restaurant", "konbini"],
+    "parts": [["カード", "kaado", "noun", "1"], ["は", "wa", "particle"], ["つかえます", "tsukaemasu", "verb", "4"], ["か", "ka", "particle"]]
+  },
+  { "meaning": "[It's delicious|0,1]", "categories": ["restaurant"], "parts": [["おいしい", "oishii", "adjective", "0"], ["です", "desu", "copula", "1"]] },
+  {
+    "meaning": "[We'd like to order|0,1,2]",
+    "categories": ["restaurant"],
+    "parts": [["ちゅうもん", "chuumon", "noun", "0"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[This|0] [and|1] [this|2], [please|4]",
+    "categories": ["restaurant", "konbini"],
+    "parts": [["これ", "kore", "noun", "0"], ["と", "to", "particle"], ["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[Two|2] [of these|0,1], [please|3]",
+    "categories": ["restaurant", "konbini"],
+    "parts": [["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ふたつ", "futatsu", "noun", "3"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[Is it|1] [spicy|0][?|2]",
+    "categories": ["restaurant"],
+    "parts": [["からい", "karai", "adjective", "2"], ["です", "desu", "copula", "1"], ["か", "ka", "particle"]]
+  },
+  {
+    "meaning": "[A refill|0], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["おかわり", "okawari", "noun", "2"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[One check|0,1], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["いっしょ", "issho", "noun", "0"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the ticket machine|0][?|4] (ramen shops)",
+    "categories": ["restaurant"],
+    "parts": [
+      ["けんばいき", "kenbaiki", "noun", "3"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[One|2] [ramen|0], [please|3]",
+    "categories": ["restaurant"],
+    "parts": [["ラーメン", "raamen", "noun", "1"], ["を", "o", "particle"], ["ひとつ", "hitotsu", "noun", "2"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[A large portion|0,1], [please|2]",
+    "categories": ["restaurant"],
+    "parts": [["おおもり", "oomori", "noun", "0"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Firm noodles|0,1], [please|2] (ramen shops)",
+    "categories": ["restaurant"],
+    "parts": [["かため", "katame", "noun", "0"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Extra noodles|0], [please|2] (ramen shops)",
+    "categories": ["restaurant"],
+    "parts": [["かえだま", "kaedama", "noun", "0"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Two|2] [yakitori|0], [please|3]",
+    "categories": ["restaurant"],
+    "parts": [["やきとり", "yakitori", "noun", "0"], ["を", "o", "particle"], ["ふたつ", "futatsu", "noun", "3"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[To go|0,1], [please|2]",
+    "categories": ["restaurant", "konbini"],
+    "parts": [["もちかえり", "mochikaeri", "noun", "0"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[I'll eat|2] [here|0,1]",
+    "categories": ["restaurant", "konbini"],
+    "parts": [["ここ", "koko", "noun", "0"], ["で", "de", "particle"], ["たべます", "tabemasu", "verb", "3"]]
+  },
+  {
+    "meaning": "[Check-in|0], [please|2]",
+    "categories": ["travel"],
+    "parts": [["チェックイン", "chekkuin", "noun", "4"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[What time|2] [is|3] [check-out|0][?|4]",
+    "categories": ["travel"],
+    "parts": [
+      ["チェックアウト", "chekkuauto", "noun", "4"],
+      ["は", "wa", "particle"],
+      ["なんじ", "nanji", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[What time|2] [is|3] [breakfast|0][?|4]",
+    "categories": ["travel"],
+    "parts": [
+      ["あさごはん", "asagohan", "noun", "3"],
+      ["は", "wa", "particle"],
+      ["なんじ", "nanji", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[I have|2] [a reservation|0]",
+    "categories": ["travel", "restaurant"],
+    "parts": [["よやく", "yoyaku", "noun", "0"], ["が", "ga", "particle"], ["あります", "arimasu", "verb", "3"]]
+  },
+  {
+    "meaning": "[Your passport|0], [please|2] (heard at check-in)",
+    "categories": ["travel"],
+    "parts": [["パスポート", "pasupooto", "noun", "3"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Please|3] [call|2] [a taxi|0]",
+    "categories": ["travel"],
+    "parts": [["タクシー", "takushii", "noun", "1"], ["を", "o", "particle"], ["よんで", "yonde", "verb", "0"], ["ください", "kudasai", "verb", "3"]]
+  },
+  {
+    "meaning": "[To|1] [the station|0], [please|2]",
+    "categories": ["travel"],
+    "parts": [["えき", "eki", "noun", "1"], ["まで", "made", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[A rental car|0], [please|2]",
+    "categories": ["travel"],
+    "parts": [["レンタカー", "rentakaa", "noun", "3"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the station|0][?|4]",
+    "categories": ["transit"],
+    "parts": [
+      ["えき", "eki", "noun", "1"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2,3] [can I buy|4] [a ticket|0][?|5]",
+    "categories": ["transit", "sightseeing"],
+    "parts": [
+      ["きっぷ", "kippu", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["で", "de", "particle"],
+      ["かえます", "kaemasu", "verb", "3"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Does this train|0,1] [stop|5] [at|4] [Tokyo|3][?|6]",
+    "categories": ["transit"],
+    "parts": [
+      ["この", "kono", "adjective", "0"],
+      ["でんしゃ", "densha", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["とうきょう", "toukyou", "noun", "0"],
+      ["に", "ni", "particle"],
+      ["とまります", "tomarimasu", "verb", "4"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2] [do I change trains|0][?|4]",
+    "categories": ["transit"],
+    "parts": [
+      ["のりかえ", "norikae", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the subway|0][?|4]",
+    "categories": ["transit"],
+    "parts": [
+      ["ちかてつ", "chikatetsu", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the exit|0][?|4]",
+    "categories": ["transit", "sightseeing"],
+    "parts": [
+      ["でぐち", "deguchi", "noun", "1"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the entrance|0][?|4]",
+    "categories": ["sightseeing"],
+    "parts": [
+      ["いりぐち", "iriguchi", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[May I|3,4,5] [take|2] [a photo|0][?|6]",
+    "categories": ["sightseeing"],
+    "parts": [
+      ["しゃしん", "shashin", "noun", "0"],
+      ["を", "o", "particle"],
+      ["とって", "totte", "verb", "1"],
+      ["も", "mo", "particle"],
+      ["いい", "ii", "adjective", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[How much|2] [is|3] [admission|0][?|4]",
+    "categories": ["sightseeing"],
+    "parts": [
+      ["にゅうじょうりょう", "nyuujouryou", "noun", "3"],
+      ["は", "wa", "particle"],
+      ["いくら", "ikura", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Two|1] [adults|0], [please|2]",
+    "categories": ["sightseeing", "transit"],
+    "parts": [["おとな", "otona", "noun", "0"], ["ふたり", "futari", "noun", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the temple|0][?|4]",
+    "categories": ["sightseeing"],
+    "parts": [
+      ["おてら", "otera", "noun", "0"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Where|2] [is|3] [the shrine|0][?|4]",
+    "categories": ["sightseeing"],
+    "parts": [
+      ["じんじゃ", "jinja", "noun", "1"],
+      ["は", "wa", "particle"],
+      ["どこ", "doko", "noun", "1"],
+      ["です", "desu", "copula", "1"],
+      ["か", "ka", "particle"]
+    ]
+  },
+  {
+    "meaning": "[Do you have|2] [a map|0][?|3]",
+    "categories": ["sightseeing", "travel"],
+    "parts": [["ちず", "chizu", "noun", "1"], ["は", "wa", "particle"], ["あります", "arimasu", "verb", "3"], ["か", "ka", "particle"]]
+  }
 ]

@@ -24,7 +24,7 @@ export const LIMITS = {
   shapeGap: 0.45,
   headingGapDegrees: 18,
   placement: { note: 0.12, reject: 0.3 },
-  length: { min: 0.6, max: 1.6 },
+  length: { min: 0.6, max: 1.6, reject: { min: 0.4, max: 2.2 } },
   slantDegrees: 25,
   minDetailLength: 40,
   reach: 0.75,
@@ -76,6 +76,8 @@ type Measurement = {
   touches: Touch[];
   crossings: { stroke: number; drawn: Point[]; reference: Point[]; toward: { from: Point; to: Point } }[];
   flick: "none" | "matched" | "left off";
+  // Where the left-off flick's tip would be on the learner's character.
+  flickTip: Point | null;
 };
 
 // Centre a stroke and divide out its size, so only its shape is left.
@@ -210,6 +212,13 @@ const touchMessage = ({ stroke, whose, end }: Touch) => {
   return end === "start" ? `Start this touching stroke ${stroke + 1}.` : `Carry this on until it touches stroke ${stroke + 1}.`;
 };
 
+// A stroke turned to run the same way as its guide, so one drawn backwards doesn't skew the frame; direction is judged separately.
+function alongGuide(points: Point[], reference: Point[]): Point[] {
+  const [start, end, refStart, refEnd] = [points[0]!, points.at(-1)!, reference[0]!, reference.at(-1)!];
+  const dot = (end.x - start.x) * (refEnd.x - refStart.x) + (end.y - start.y) * (refEnd.y - refStart.y);
+  return dot < 0 ? [...points].reverse() : points;
+}
+
 // The learner's frame: fitted to the accepted strokes, and this one as if it were `target` when given, longer strokes counting more.
 function frameFor(input: StrokeInput, references: Point[][], current?: { drawn: Point[]; target: number }): Frame {
   const pair = (points: Point[], reference: Point[]) => ({
@@ -217,13 +226,14 @@ function frameFor(input: StrokeInput, references: Point[][], current?: { drawn: 
     reference,
     weight: Math.max(pathLength(reference), LIMITS.minShapeLength),
   });
-  const pairs = input.accepted.map((points, i) => pair(resample(points), references[i]!));
-  if (current) pairs.push(pair(current.drawn, references[current.target]!));
+  const pairs = input.accepted.map((points, i) => pair(alongGuide(resample(points), references[i]!), references[i]!));
+  if (current) pairs.push(pair(alongGuide(current.drawn, references[current.target]!), references[current.target]!));
   return fitFrame(pairs, LIMITS.scale);
 }
 
-// A short stroke that flicks round a sharp corner, as the ticks of な, む and ふ do, cut down to its longer side; null otherwise.
-function withoutFlick(reference: Point[]): Point[] | null {
+// A short stroke that flicks round a sharp corner, as the ticks of な, む and ふ do, cut down to its longer side, with the
+// tip of the side cut off; null otherwise.
+function withoutFlick(reference: Point[]): { points: Point[]; tip: Point } | null {
   if (pathLength(reference) >= LIMITS.minDetailLength) return null;
   const points = resample(reference, DETAIL_COUNT);
   const turns = localTurns(points, LIMITS.corner.span);
@@ -231,7 +241,7 @@ function withoutFlick(reference: Point[]): Point[] | null {
   for (let k = 2; k < points.length - 1; k++) if (turns[k]! > turns[corner]!) corner = k;
   if (turns[corner]! < LIMITS.flick.minDegrees) return null;
   const [body, flick] = [points.slice(0, corner + 1), points.slice(corner)];
-  return resample(pathLength(body) >= pathLength(flick) ? body : flick);
+  return pathLength(body) >= pathLength(flick) ? { points: resample(body), tip: points.at(-1)! } : { points: resample(flick), tip: points[0]! };
 }
 
 const fitScore = (m: Measurement) => [shapeFits(m) ? 0 : 1, m.heading?.gap ?? m.shapeGap ?? 0] as const;
@@ -244,9 +254,10 @@ function measure(input: StrokeInput): Measurement {
   const full = measureAgainst(input, references, "none");
   const flickless = withoutFlick(references[index]!);
   if (!flickless) return full;
-  const trimmed = measureAgainst(input, references.map((r, i) => (i === index ? flickless : r)), "left off");
+  const trimmed = measureAgainst(input, references.map((r, i) => (i === index ? flickless.points : r)), "left off");
   const [a, b] = [fitScore(trimmed), fitScore(full)];
-  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? trimmed : { ...full, flick: "matched" };
+  if (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) return { ...trimmed, flickTip: applyFrame(trimmed.frame, [flickless.tip])[0]! };
+  return { ...full, flick: "matched" };
 }
 
 function measureAgainst(input: StrokeInput, references: Point[][], flick: Measurement["flick"]): Measurement {
@@ -291,6 +302,7 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
       toward: towardCrossing(drawn, resample(points), size),
     })),
     flick,
+    flickTip: null,
   };
 }
 
@@ -308,6 +320,13 @@ const gaps = (m: Measurement) =>
   m.touches.filter((t) => t.drawn > LIMITS.join.drawn && m.crossings[t.stroke]!.drawn.length === 0);
 
 const opensUp = (m: Measurement) => m.join !== null && m.join.drawn > LIMITS.join.drawn && !loopMismatch(m);
+
+const wrongSize = ({ lengthRatio }: Measurement) =>
+  lengthRatio !== null && (lengthRatio < LIMITS.length.reject.min || lengthRatio > LIMITS.length.reject.max);
+
+// Placed and sized well enough to need no note, so a later stroke it also resembles can't be what was meant.
+const closeFit = ({ placement, lengthRatio }: Measurement) =>
+  placement <= LIMITS.placement.note && (lengthRatio === null || (lengthRatio >= LIMITS.length.min && lengthRatio <= LIMITS.length.max));
 
 const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= LIMITS.shapeGap;
 
@@ -375,6 +394,7 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
     notes.push({ message: "Close this up; the stroke should meet itself here.", mark: arrow(...m.join.gap) });
   if (m.isShort && !headingFits(m))
     notes.push({ message: "Curve this the way the guide does around the circle.", mark: spot(worstSpot(drawn, m.expected)) });
+  if (m.flickTip) notes.push({ message: "Add the little hook here, as the guide does.", mark: spot(m.flickTip) });
   for (const t of gaps(m))
     notes.push({
       message: touchMessage(t),
@@ -394,8 +414,8 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
   return notes;
 }
 
-function matchesLaterStroke(drawn: Point[], input: StrokeInput, references: Point[][]): boolean {
-  return references.slice(input.accepted.length + 1).some((later, offset) => {
+function matchesLaterStroke(drawn: Point[], input: StrokeInput, references: Point[][]): number | null {
+  const offset = references.slice(input.accepted.length + 1).findIndex((later, offset) => {
     const frame = frameFor(input, references, { drawn, target: input.accepted.length + 1 + offset });
     const placed = applyFrame(frame, later);
     return (
@@ -404,6 +424,7 @@ function matchesLaterStroke(drawn: Point[], input: StrokeInput, references: Poin
       distance(centroid(drawn), centroid(placed)) / (UNITS * frame.scale) <= LIMITS.placement.note
     );
   });
+  return offset < 0 ? null : input.accepted.length + 1 + offset;
 }
 
 // Where the next stroke starts relative to what the learner has written so far, or on the guide before they've written anything.
@@ -422,13 +443,19 @@ function judge(input: StrokeInput): Judgement {
       reason: "direction",
       notes: [{ message: "Right stroke, wrong direction. Start from the circle.", mark: spot(m.expected[0]!) }],
     };
-  const fits = shapeFits(m) && m.placement <= LIMITS.placement.reject;
+  const fits = shapeFits(m) && m.placement <= LIMITS.placement.reject && !wrongSize(m);
   const references = input.references.map((r) => resample(r));
-  if (!fits && matchesLaterStroke(drawn, input, references))
+  const later = fits && closeFit(m) ? null : matchesLaterStroke(drawn, input, references);
+  if (later !== null)
     return {
       ok: false,
       reason: "order",
-      notes: [{ message: "That's a later stroke. The next one starts at the circle.", mark: spot(nextStart(input, references)) }],
+      notes: [
+        {
+          message: `That's stroke ${later + 1}. Draw stroke ${input.accepted.length + 1} first; it starts at the circle.`,
+          mark: spot(nextStart(input, references)),
+        },
+      ],
     };
   if (!shapeFits(m))
     return {
@@ -449,6 +476,17 @@ function judge(input: StrokeInput): Judgement {
           message: "Right shape, but it belongs where the arrow points.",
           mark: arrow(centroid(drawn), centroid(m.expected)),
           fix: { kind: "shift", by: { x: centroid(m.expected).x - centroid(drawn).x, y: centroid(m.expected).y - centroid(drawn).y } },
+        },
+      ],
+    };
+  if (wrongSize(m))
+    return {
+      ok: false,
+      reason: "shape",
+      notes: [
+        {
+          message: m.lengthRatio! > 1 ? "Much too long next to the rest." : "Much too short next to the rest.",
+          mark: spot(m.expected.at(-1)!),
         },
       ],
     };
@@ -517,9 +555,9 @@ function checks(m: Measurement): Check[] {
     {
       label: "Length",
       value: fixed(m.lengthRatio),
-      limit: `${LIMITS.length.min}–${LIMITS.length.max}×`,
+      limit: `note outside ${LIMITS.length.min}–${LIMITS.length.max}×, reject outside ${LIMITS.length.reject.min}–${LIMITS.length.reject.max}×`,
       passed: m.lengthRatio === null || (m.lengthRatio >= LIMITS.length.min && m.lengthRatio <= LIMITS.length.max),
-      about: `Length compared with the guide at your character's size. Feedback only; skipped for the first stroke and strokes under ${LIMITS.minDetailLength} units.`,
+      about: `Length compared with the guide at your character's size. A note outside the first range, a rejection outside the second, which usually means a different stroke was drawn; skipped for the first stroke and strokes under ${LIMITS.minDetailLength} units.`,
     },
     {
       label: "Slant",

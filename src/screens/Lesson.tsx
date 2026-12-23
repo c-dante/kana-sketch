@@ -39,7 +39,7 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
         <span class="step-label">{STEP_LABELS[step]}</span>
       </header>
 
-      <SpeakButton kana={kana} />
+      <SpeakButton kana={kana} autoplay="traceKana" />
 
       {step !== "done" && (
         <DrawPad key={step} kana={kana} guide={step === "trace"} onDone={setFinishedWith}>

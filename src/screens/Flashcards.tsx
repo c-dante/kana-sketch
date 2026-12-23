@@ -4,9 +4,9 @@ import { SpeakButton } from "../components/SpeakButton";
 import { StrokeAnimation } from "../components/StrokeDemo";
 import { kanaFor, type Kana } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
-import { speak } from "../speech";
+import { speakAt } from "../speech";
 
-type FlashcardMode = "read" | "listen";
+type FlashcardMode = "read" | "romaji";
 
 type ModeSpec = {
   question: string;
@@ -26,9 +26,9 @@ const MODES: Record<FlashcardMode, ModeSpec> = {
     label: (kana) => kana.romaji,
     optionClass: "choice-romaji",
   },
-  listen: {
+  romaji: {
     question: "Which character is this?",
-    prompt: (kana, card) => <SpeakButton kana={kana} playKey={card} />,
+    prompt: (kana, card) => <SpeakButton kana={kana} autoplay="askKana" playKey={card} />,
     label: (kana) => kana.char,
     optionClass: "choice-char",
   },
@@ -40,14 +40,14 @@ type Props = {
   onExit: () => void;
 };
 
-// Multiple-choice recognition drill mixing read and heard cards; a missed card goes back to the end of the queue. Doesn't touch the schedule.
+// Multiple-choice recognition drill mixing kana-to-romaji and romaji-to-kana cards; a missed card goes back to the end of the queue. Doesn't touch the schedule.
 export function Flashcards({ initialQueue, learned, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
   const [card, setCard] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const current = queue[0];
   const choices = useMemo(() => (current ? pickChoices(current, learned) : []), [current, card]);
-  const spec = MODES[useMemo<FlashcardMode>(() => (Math.random() < 0.5 ? "read" : "listen"), [card])];
+  const spec = MODES[useMemo<FlashcardMode>(() => (Math.random() < 0.5 ? "read" : "romaji"), [card])];
 
   if (!current) {
     return (
@@ -69,7 +69,7 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
   const choose = (char: string) => {
     if (picked) return;
     setPicked(char);
-    speak(current);
+    speakAt("revealKana", current);
   };
 
   const nextCard = () => {
@@ -110,7 +110,7 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
       {picked && (
         <>
           <p class={`verdict ${correct ? "good" : "bad"}`}>
-            {correct ? "Right!" : `That's ${kana.char} (${kana.romaji}).`}
+            {correct ? "Right!" : `That's ${kanaFor(picked).char} (${kanaFor(picked).romaji}).`}
           </p>
           <button class="primary" onClick={nextCard}>
             Next

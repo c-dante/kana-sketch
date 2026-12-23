@@ -1,7 +1,9 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import preact from "@preact/preset-vite";
-import { examplesPlugin } from "./dev/examples-plugin";
+import { examplesPlugin } from "./dev/examples-plugin.ts";
+import { feedbackPlugin } from "./dev/feedback-plugin.ts";
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -18,9 +20,10 @@ function commit(): string {
 
 export default defineConfig({
   base: "./",
-  plugins: [preact(), examplesPlugin()],
+  plugins: [preact(), examplesPlugin(), feedbackPlugin()],
   define: { __APP_VERSION__: JSON.stringify(version), __APP_COMMIT__: JSON.stringify(commit()) },
   server: { host: true, allowedHosts: ["cachy-box.local"] },
-  preview: { host: true, allowedHosts: ["cachy-box.local"] },
-  test: { environment: "node" },
+  // `pnpm preview:feedback` builds the app to post to its own origin, and this hands those posts to the local Worker.
+  preview: { host: true, allowedHosts: ["cachy-box.local"], proxy: { "/feedback": "http://localhost:8787" } },
+  test: { environment: "node", exclude: [...configDefaults.exclude, "kana-sketch-feedback/**"] },
 });

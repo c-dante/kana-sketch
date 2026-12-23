@@ -25,6 +25,14 @@ need to run it once. `dev`, `check` and `build` stop with a reminder if the file
 Every kana in `src/data/hiragana.json` and `src/data/katakana.json` needs at least one stroke. If any are missing, the command names them and
 leaves the existing file unchanged.
 
+## Phrase data
+
+Phrases live in `src/data/phrases.json`. Each part is `[kana, romaji, kind, accent]`, where accent is the mora after
+which the pitch drops, one number per romaji word (`"0"` for none, `"2 4"` for two words). Particles and です may leave
+it out. Accents come from [Kanjium](https://github.com/mifunetoshiro/kanjium) (`data/source_files/raw/accents.txt`,
+CC BY-SA 4.0); polite verb forms drop after ま (わかりま＼せん). Each phrase lists one or more `categories` from
+`CATEGORIES` in `src/quiz/phrases.ts`.
+
 ## Commands
 
 | Command | What it does |
@@ -57,6 +65,56 @@ it stops agreeing with a label. Attempts it's known to get wrong are listed in `
 fixes one, its test fails with a reminder to remove it from the list.
 
 Neither the endpoint nor `grader.html` is part of the production build.
+
+### Stroke order
+
+Wrong stroke order is corrected the way a teacher watching would: stop at once, show the right stroke, carry on. It
+doesn't count toward failing a review (`failingMistakes` in `src/stats/stats.ts`), but Stats still records it as an
+order mistake.
+
+- A stroke that matches a later one, like the long stroke of サ drawn second, is wiped as soon as it's drawn.
+- Two strokes drawn the wrong way round are caught when the second one shows it, since a lone bar of ヲ fits stroke 1
+  or 2. `withOrderCheck` in `src/stroke/order.ts` checks whether this stroke and the previous one each pass in the
+  other's place; if so, both are wiped. Only neighbouring strokes are checked.
+- After either, the pad animates the stroke to draw next and keeps it as an orange hint until it's drawn.
+
+Other options we considered, in case feedback asks to revisit:
+
+- **Accept out-of-order strokes, note the order at the end.** Match every drawn stroke to its best guide stroke and
+  grade the drawing in that order. Least interrupting, but it lets wrong order through, and the grader input and saved
+  examples would have to record which guide stroke each attempt matched.
+- **Fail the first stroke when it also looks like a later one.** Can't tell for strokes that look alike, like the bars
+  of ヲ, without using where the stroke sits on the guide, which only means something in trace mode.
+- **Count order mistakes toward failing a review, as before.** Strict, and one slip could fail an otherwise good card.
+
+## Feedback
+
+**Send feedback**, the 📣 beside the title on Home, posts `{ session, message, kind, diagnostics?, drawing? }` to
+`/feedback`, the contract in `src/feedback.ts`. `session` is a random id kept for the browser tab, so the Worker can cap
+how much one session sends; it isn't tied to the learner or their IP. **Report grading** under the drawing pad opens the same form with the pad's drawing
+attached, in the shape of a saved example. Production builds send it to the URL in `VITE_FEEDBACK_URL`, set in the
+deploy workflow; a build without it hides both links.
+
+Under `pnpm dev`, the dev server stands in for the backend, so the Worker isn't needed: it checks each report the same
+way, saves it as a JSON file in `feedback/`, which git ignores, and adds any drawing to `examples/` with the message as
+its note, ready to label in `/grader.html`.
+
+`pnpm feedback` reads the Worker's KV through wrangler in the private `kana-sketch-feedback/` checkout:
+
+- `pnpm feedback list` lists reports, newest first, marking those already saved locally.
+- `pnpm feedback show <key>` prints one report.
+- `pnpm feedback pull` saves every new report to `feedback/` and adds reported drawings to `examples/`.
+- `pnpm feedback clear` deletes reports from KV, but only those `pull` has already saved.
+
+Add `--local` to any of them to use the Worker running on your machine instead of the deployed one.
+
+To try the real flow locally, without the dev server's stand-in:
+
+1. In `kana-sketch-feedback/`, `cp .dev.vars.example .dev.vars` once, then `npm run dev` (port 8787).
+2. Here, `pnpm preview:feedback` builds the app to post feedback to its own origin and serves it at port 5173, the dev
+   server's port, so stop `pnpm dev` first. The preview server forwards `/feedback` to the Worker, so it works from
+   `cachy-box.local` or a phone too.
+3. Send feedback or Report grading from there, then `pnpm feedback list --local` and `pnpm feedback pull --local`.
 
 ## Releasing
 
