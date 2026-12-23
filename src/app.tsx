@@ -137,7 +137,6 @@ export function App() {
             onStats={() => setScreen({ name: "stats" })}
             onTransfer={() => setScreen({ name: "transfer" })}
             onTips={() => setScreen({ name: "tips" })}
-            onSettings={() => setOverlay({ name: "settings" })}
             onChangelog={() => setScreen({ name: "changelog" })}
             onFeedback={() => setOverlay({ name: "feedback" })}
           />

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { DrawPad } from "../components/DrawPad";
+import { SettingsButton } from "../components/SettingsButton";
 import { SpeakButton } from "../components/SpeakButton";
 import { kanaFor, type Kana } from "../data/kana";
 import { speakAt } from "../speech";
@@ -106,8 +107,11 @@ export function Review({ title, initialQueue, next, onGrade, exitWhenDone = fals
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">
-          {title} · {queue.length} left
+        <span class="header-end">
+          <span class="step-label">
+            {title} · {queue.length} left
+          </span>
+          <SettingsButton />
         </span>
       </header>
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { copyField } from "../clipboard";
 import { QrCode } from "../components/QrCode";
+import { SettingsButton } from "../components/SettingsButton";
 import type { Profile } from "../profile/profile";
 import { encodeProfile, importCodeFrom, importUrl } from "../profile/transfer";
 
@@ -47,7 +48,10 @@ export function Transfer({ profile, onImport, onExit }: Props) {
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">Transfer progress</span>
+        <span class="header-end">
+          <span class="step-label">Transfer progress</span>
+          <SettingsButton />
+        </span>
       </header>
 
       <h2 class="section-title">Send from this device</h2>

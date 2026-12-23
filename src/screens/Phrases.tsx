@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { PhraseRuby } from "../components/PhraseText";
+import { SettingsButton } from "../components/SettingsButton";
 import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
 import { blankIndex, needsHint, spokenAs, type Phrase } from "../quiz/phrases";
@@ -25,7 +26,7 @@ const TranslateIcon = () => (
 );
 
 // Per romaji setting: whether the romaji line shows, given an answer or a tap on Hint, and whether Hint is offered.
-const ROMAJI_RULES: Record<RomajiMode, { shown: (answered: boolean, asked: boolean) => boolean; canAsk: boolean }> = {
+export const ROMAJI_RULES: Record<RomajiMode, { shown: (answered: boolean, asked: boolean) => boolean; canAsk: boolean }> = {
   always: { shown: () => true, canAsk: false },
   afterAnswer: { shown: (answered, asked) => answered || asked, canAsk: true },
   hidden: { shown: () => false, canAsk: false },
@@ -42,7 +43,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const [missed, setMissed] = useState<Set<Phrase>>(new Set());
   const [shown, setShown] = useState(NOTHING_SHOWN);
   const [unlocked, setUnlocked] = useState<string | null>(null);
-  const settings = useMemo(loadSettings, []);
+  const settings = loadSettings();
   const romajiRule = ROMAJI_RULES[settings.romaji];
   const speaker = useSpeaker("Hear the phrase");
   const current = queue[0];
@@ -53,7 +54,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const choices = useMemo(() => (current && spoken ? pickChoices(answer, Object.keys(deck), Math.random, spoken.soundsAlike) : []), [card]);
 
   useEffect(() => {
-    if (current && speaker.state === "ready") speakAt("askPhrase", current.text);
+    if (current && speaker.state === "ready") speakAt("askPhrase", current.spoken);
   }, [card, speaker.state]);
 
   if (!current) {
@@ -83,7 +84,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       setUnlocked(answer);
       onLearned(answer);
     }
-    speakAt("revealPhrase", current.text);
+    speakAt("revealPhrase", current.spoken);
   };
 
   const nextCard = () => {
@@ -108,7 +109,10 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">Phrases · {queue.length} left</span>
+        <span class="header-end">
+          <span class="step-label">Phrases · {queue.length} left</span>
+          <SettingsButton />
+        </span>
       </header>
 
       <p class="phrase-text">
@@ -129,7 +133,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
       <div class="phrase-tools">
         <button
           class="icon-button"
-          onClick={() => speaker.press(current.text)}
+          onClick={() => speaker.press(current.spoken)}
           disabled={speaker.disabled}
           aria-label={speaker.title}
           title={speaker.title}

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { DrawPad } from "../components/DrawPad";
+import { SettingsButton } from "../components/SettingsButton";
 import { SpeakButton } from "../components/SpeakButton";
 import type { Kana } from "../data/kana";
 import type { MistakeTally } from "../stats/stats";
@@ -36,7 +37,10 @@ export function Lesson({ kana, next, dueCount, onLearned, onNext, onReview, onEx
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">{STEP_LABELS[step]}</span>
+        <span class="header-end">
+          <span class="step-label">{STEP_LABELS[step]}</span>
+          <SettingsButton />
+        </span>
       </header>
 
       <SpeakButton kana={kana} autoplay="traceKana" />

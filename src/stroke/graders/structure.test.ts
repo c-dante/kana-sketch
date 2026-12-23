@@ -101,4 +101,13 @@ describe("structure grader", () => {
     const saved = example("2026-12-11T03-55-44-880Z-ん.json");
     expect(judge(saved.attempts[0].points, [], saved.references)).toEqual({ ok: true, notes: [] });
   });
+
+  it("notes a stroke joining the tip of an earlier one when the guide joins it partway down, as in ク", () => {
+    const first = line({ x: 50, y: 20 }, { x: 30, y: 60 });
+    const second = [...line({ x: 45, y: 30 }, { x: 80, y: 30 }), ...line({ x: 80, y: 30 }, { x: 35, y: 90 })];
+    const atTip = [...line({ x: 50, y: 20 }, { x: 85, y: 20 }), ...line({ x: 85, y: 20 }, { x: 40, y: 80 })];
+    const messages = (drawn: Point[]) => judge(drawn, [first], [first, second]).notes.map((n) => n.message);
+    expect(messages(second)).toEqual([]);
+    expect(messages(atTip)).toContain("Start this where the arrow points on stroke 1, not nearer its start.");
+  });
 });

@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
 import { KanaGrid } from "../components/KanaGrid";
+import { SettingsButton } from "../components/SettingsButton";
 import { Tabs } from "../components/Tabs";
 import { kanaFor, type Kana, type Script } from "../data/kana";
 import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
@@ -28,7 +29,6 @@ type Props = {
   onStats: () => void;
   onTransfer: () => void;
   onTips: () => void;
-  onSettings: () => void;
   onChangelog: () => void;
   onFeedback: () => void;
 };
@@ -85,7 +85,7 @@ function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: bo
               <td class="phrase-table-speak">
                 <button
                   class="icon-button"
-                  onClick={() => speaker.press(phrase.text)}
+                  onClick={() => speaker.press(phrase.spoken)}
                   disabled={speaker.disabled}
                   aria-label={`${speaker.title}: ${phrase.text}`}
                   title={speaker.title}
@@ -136,7 +136,7 @@ function phrasesView({ filter, onFilter, onPhrases }: Props): PageView {
 
 // Dashboard: the scheduled review and flash cards for every learned character on top, then the open tab's own learning.
 export function Home(props: Props) {
-  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onSettings, onChangelog, onFeedback } = props;
+  const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onChangelog, onFeedback } = props;
   const hasLearned = Object.keys(deck).length > 0;
   const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
   return (
@@ -149,9 +149,7 @@ export function Home(props: Props) {
               <span aria-hidden="true">📣</span>
             </button>
           )}
-          <button class="icon-link" onClick={onSettings} aria-label="Settings" title="Settings">
-            <span aria-hidden="true">🔧</span>
-          </button>
+          <SettingsButton />
         </nav>
       </header>
       <div class="actions" aria-label="Every learned kana">

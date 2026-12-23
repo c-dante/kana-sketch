@@ -32,7 +32,7 @@ export const LIMITS = {
   minShapeLength: 12,
   reversedRatio: 0.6,
   corner: { minDegrees: 75, marginDegrees: 45, smoothDegrees: 45, span: 2, slack: 4, endTrim: 6, tailOverlap: 0.1 },
-  join: { guide: 0.04, drawn: 0.05, foldBack: 0.5 },
+  join: { guide: 0.04, drawn: 0.05, foldBack: 0.5, along: 0.15 },
   loopSize: 0.08,
   crossing: { nearEnd: 0.06, overshoot: 0.05 },
   flick: { minDegrees: 90 },
@@ -53,6 +53,8 @@ type Touch = {
   to: Point;
   reference: number;
   drawn: number;
+  // For this stroke's end on the earlier one: how far along the earlier stroke it meets, 0 at its start and 1 at its end.
+  along: { reference: number; drawn: number; target: Point } | null;
 };
 
 type Corner = { at: Point; along: number; drawn: number; reference: number };
@@ -182,6 +184,12 @@ function towardCrossing(drawn: Point[], earlier: Point[], size: number): { from:
   return { from, to: { x: from.x + (nearest.x - from.x) * past, y: from.y + (nearest.y - from.y) * past } };
 }
 
+// How far along an evenly sampled stroke a point is nearest, from 0 at its start to 1 at its end.
+const alongOf = (point: Point, line: Point[]) =>
+  line.reduce((best, p, k) => (distance(point, p) < distance(point, line[best]!) ? k : best), 0) / (line.length - 1);
+
+const pointAlong = (line: Point[], along: number) => line[Math.round(along * (line.length - 1))]!;
+
 // Where this stroke and an earlier one meet end-on in the guide (either one's end on the other), with the gap in the
 // guide and the drawing at each.
 function touches(drawn: Point[], expected: Point[], accepted: Point[][], placed: Point[][], size: number): Touch[] {
@@ -193,14 +201,16 @@ function touches(drawn: Point[], expected: Point[], accepted: Point[][], placed:
       if (ownGuideGap <= LIMITS.join.guide) {
         const from = endOf(drawn, end);
         const to = nearestOnPolyline(from, accepted[stroke]!);
-        found.push({ stroke, whose: "this", end, from, to, reference: ownGuideGap, drawn: distance(from, to) / size });
+        const guideAlong = alongOf(own, reference);
+        const along = { reference: guideAlong, drawn: alongOf(from, accepted[stroke]!), target: pointAlong(accepted[stroke]!, guideAlong) };
+        found.push({ stroke, whose: "this", end, from, to, reference: ownGuideGap, drawn: distance(from, to) / size, along });
       }
       const theirs = endOf(reference, end);
       const theirGuideGap = distance(theirs, nearestOnPolyline(theirs, expected)) / size;
       if (theirGuideGap <= LIMITS.join.guide) {
         const to = endOf(accepted[stroke]!, end);
         const from = nearestOnPolyline(to, drawn);
-        found.push({ stroke, whose: "earlier", end, from, to, reference: theirGuideGap, drawn: distance(from, to) / size });
+        found.push({ stroke, whose: "earlier", end, from, to, reference: theirGuideGap, drawn: distance(from, to) / size, along: null });
       }
       return found;
     }),
@@ -319,6 +329,9 @@ const runsOn = ({ reach }: Measurement) => reach !== null && reach.drawn < LIMIT
 const gaps = (m: Measurement) =>
   m.touches.filter((t) => t.drawn > LIMITS.join.drawn && m.crossings[t.stroke]!.drawn.length === 0);
 
+const joinsElsewhere = (m: Measurement) =>
+  m.touches.filter((t) => t.along && !gaps(m).includes(t) && Math.abs(t.along.drawn - t.along.reference) > LIMITS.join.along);
+
 const opensUp = (m: Measurement) => m.join !== null && m.join.drawn > LIMITS.join.drawn && !loopMismatch(m);
 
 const wrongSize = ({ lengthRatio }: Measurement) =>
@@ -400,6 +413,12 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
       message: touchMessage(t),
       mark: arrow(t.from, t.to),
       fix: { kind: "shift", by: { x: t.to.x - t.from.x, y: t.to.y - t.from.y } },
+    });
+  for (const t of joinsElsewhere(m))
+    notes.push({
+      message: `${t.end === "start" ? "Start" : "End"} this where the arrow points on stroke ${t.stroke + 1}, not ${t.along!.drawn < t.along!.reference ? "nearer its start" : "further along"}.`,
+      mark: arrow(t.from, t.along!.target),
+      fix: { kind: "shift", by: { x: t.along!.target.x - t.from.x, y: t.along!.target.y - t.from.y } },
     });
   for (const c of m.crossings) {
     if (c.reference.length > 0 && c.drawn.length === 0)
@@ -605,14 +624,18 @@ function checks(m: Measurement): Check[] {
     },
     ...m.touches.map((t) => ({
       label: `Touches ${t.stroke + 1}`,
-      value: `${t.drawn.toFixed(2)} at ${t.whose === "this" ? "this" : "its"} ${t.end} (guide ${t.reference.toFixed(2)})`,
-      limit: `≤ ${LIMITS.join.drawn}, or crosses`,
-      passed: !gaps(m).includes(t),
+      value:
+        `${t.drawn.toFixed(2)} at ${t.whose === "this" ? "this" : "its"} ${t.end} (guide ${t.reference.toFixed(2)})` +
+        (t.along ? `, ${t.along.drawn.toFixed(2)} along it (guide ${t.along.reference.toFixed(2)})` : ""),
+      limit: `≤ ${LIMITS.join.drawn}, or crosses` + (t.along ? `; within ${LIMITS.join.along} along` : ""),
+      passed: !gaps(m).includes(t) && !joinsElsewhere(m).includes(t),
       about:
         (t.whose === "this"
           ? `In the guide this stroke's ${t.end} touches stroke ${t.stroke + 1}`
           : `In the guide the ${t.end} of stroke ${t.stroke + 1} touches this stroke`) +
-        "; this is the gap in yours, as a share of your character's size. Feedback only.",
+        "; this is the gap in yours, as a share of your character's size" +
+        (t.along ? `, and how far along stroke ${t.stroke + 1} they meet, 0 at its start and 1 at its end` : "") +
+        ". Feedback only.",
     })),
     ...crossingRows,
   ];

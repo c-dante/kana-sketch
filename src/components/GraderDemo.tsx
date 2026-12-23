@@ -1,12 +1,12 @@
 import { useRef, useState } from "preact/hooks";
-import { KANA_BY_SCRIPT, kanaFor, SCRIPT_LABELS, SCRIPTS, type Script } from "../data/kana";
+import { KANA_BY_SCRIPT, kanaFor, SCRIPT_LABELS, type Script } from "../data/kana";
 import { PASS_MAX_MISTAKES } from "../screens/Review";
 import { failingMistakes } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
 import type { Grader } from "../stroke/grader";
 import { DrawPad, type MistakePolicy } from "./DrawPad";
 import { KanaGrid } from "./KanaGrid";
-import { Tabs } from "./Tabs";
+import { Segmented } from "./Segmented";
 
 // Where each script starts: a character with a curl or lookalike strokes, where graders differ most.
 const FIRST_CHAR: Record<Script, string> = { hiragana: "あ", katakana: "シ" };
@@ -57,8 +57,8 @@ export function GraderDemo({ grader }: { grader: Grader }) {
 
   return (
     <div class="grader-demo" data-script={script}>
-      <Tabs options={SCRIPTS} labels={SCRIPT_LABELS} value={script} onChange={chooseScript} label="Demo script" />
-      <Tabs options={POLICIES} labels={POLICY_LABELS} value={policy} onChange={choosePolicy} label="Wrong strokes" />
+      <Segmented label="Demo script" options={SCRIPT_LABELS} value={script} onChange={chooseScript} />
+      <Segmented label="Wrong strokes" options={POLICY_LABELS} value={policy} onChange={choosePolicy} />
       <DrawPad
         key={pad}
         kana={kana}

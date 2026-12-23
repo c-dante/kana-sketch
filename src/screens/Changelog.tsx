@@ -1,4 +1,5 @@
 import { ReleaseNotes } from "../components/ReleaseNotes";
+import { SettingsButton } from "../components/SettingsButton";
 import { APP_COMMIT, APP_VERSION, RELEASES } from "../version";
 
 // Every release, newest first, with the exact build this is.
@@ -9,7 +10,10 @@ export function Changelog({ onExit }: { onExit: () => void }) {
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">Changelog</span>
+        <span class="header-end">
+          <span class="step-label">Changelog</span>
+          <SettingsButton />
+        </span>
       </header>
       <p class="hint small">
         You're on version {APP_VERSION} (build {APP_COMMIT}).

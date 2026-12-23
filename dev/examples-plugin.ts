@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { ATTEMPT_LABELS, EXAMPLES_ENDPOINT, type DrawingExample, type SavedExample } from "../src/examples.ts";
-import { addExample, EXAMPLES_DIR, readExamples, replayError, writeExample } from "./examples-store.ts";
+import { EXAMPLES_DIR, readExamples, writeExample } from "./examples-store.ts";
 import { readBody, RequestError } from "./http.ts";
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -58,7 +58,7 @@ const sendJson = (res: ServerResponse, value: unknown) => {
   res.end(JSON.stringify(value));
 };
 
-// Dev-server endpoints to save, list, and review drawn stroke attempts in examples/ for grader tuning.
+// Dev-server endpoints to list and review drawn stroke attempts in examples/ for grader tuning.
 export function examplesPlugin(): Plugin {
   return {
     name: "kana-sketch-examples",
@@ -78,14 +78,6 @@ export function examplesPlugin(): Plugin {
       };
 
       const routes: Record<string, (req: IncomingMessage, res: ServerResponse) => Promise<void>> = {
-        async POST(req, res) {
-          const drawing = validateExample(JSON.parse(await readBody(req, MAX_BODY_BYTES)));
-          const unreplayable = replayError(drawing);
-          if (unreplayable)
-            throw new RequestError(`${unreplayable}. The page probably reloaded mid-character; clear the pad and draw it again`);
-          sendJson(res, { file: `${EXAMPLES_DIR}/${await addExample(dir, drawing)}` });
-        },
-
         async GET(_req, res) {
           sendJson(res, (await readAll()).sort((a, b) => b.example.id - a.example.id));
         },

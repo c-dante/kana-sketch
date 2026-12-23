@@ -29,7 +29,19 @@ export type PhraseFilter = Category | "all";
 // A stretch of the translation and the indexes of the parts it translates; empty when it stands for nothing in particular.
 export type GlossSegment = { text: string; parts: number[] };
 
-export type Phrase = { text: string; romaji: string; meaning: string; gloss: GlossSegment[]; parts: Part[]; categories: Category[] };
+// `spoken` is the text handed to the speech engine: particles written as they sound, so は in ふくろはいります isn't read
+// as the は of はいります (to enter).
+export type Phrase = {
+  text: string;
+  spoken: string;
+  romaji: string;
+  meaning: string;
+  gloss: GlossSegment[];
+  parts: Part[];
+  categories: Category[];
+};
+
+const PARTICLE_SOUNDS: Record<string, string> = { は: "わ", へ: "え" };
 
 type PhraseEntry = { meaning: string; parts: string[][]; categories?: string[] };
 
@@ -77,6 +89,7 @@ export function phraseFrom({ meaning, parts, categories = [] }: PhraseEntry): Ph
     parts: built,
     categories: categories as Category[],
     text: built.map((p) => p.text).join(""),
+    spoken: built.map((p) => (p.kind === "particle" ? (PARTICLE_SOUNDS[p.text] ?? p.text) : p.text)).join(""),
     romaji: built.map((p) => p.romaji).join(" "),
   };
 }

@@ -1,14 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { diacriticsOf, type Kana } from "../data/kana";
-import { compactDrawing, saveExample, type PadDrawing, type StrokeAttempt } from "../examples";
+import { compactDrawing, type PadDrawing, type StrokeAttempt } from "../examples";
 import { feedbackEnabled } from "../feedback-client";
 import { OpenOverlay } from "../navigation";
 import { emptyTally, type MistakeTally } from "../stats/stats";
 import type { Point } from "../stroke/geometry";
 import type { Grader, Judgement, Note } from "../stroke/grader";
-import { activeGrader, loadSettings, saveSettings } from "../settings";
-import { GRADERS, graderById } from "../stroke/graders";
+import { activeGrader } from "../settings";
 import { applyFix, markPath } from "../stroke/marks";
 import { regrade } from "../stroke/regrade";
 import { samplePath } from "../stroke/sample";
@@ -168,7 +167,7 @@ function startingPoint(grader: Grader, ink: Point[][], kana: Kana) {
   return { inked: ink, mistakes, notes, attempts };
 }
 
-// The record of one stroke for Save drawing; a rejected stroke left in place is marked kept so it replays in place.
+// The record of one stroke for Report grading; a rejected stroke left in place is marked kept so it replays in place.
 function attemptFrom(grader: Grader, index: number, points: Point[], judgement: Judgement, keptIfRejected: boolean): StrokeAttempt {
   const attempt: StrokeAttempt = { expectedStroke: index, verdict: judgement.ok ? "ok" : judgement.reason, grader: grader.id, points };
   if (!judgement.ok && keptIfRejected) attempt.kept = true;
@@ -183,7 +182,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
   const openOverlay = useContext(OpenOverlay);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef<Point[] | null>(null);
-  const [chosenGrader, setGrader] = useState(activeGrader);
+  const [chosenGrader] = useState(activeGrader);
   const grader = fixedGrader ?? chosenGrader;
   const [start] = useState(() => startingPoint(grader, initialInk, kana));
   const [inked, setInked] = useState<Point[][]>(start.inked);
@@ -338,19 +337,6 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     openOverlay({ name: "feedback", drawing: compactDrawing(drawing()) });
   };
 
-  const save = async () => {
-    if (attemptsRef.current.length === 0) return setSaveStatus("Draw something before saving.");
-    const note = prompt("What's wrong with this grading? (optional)");
-    if (note === null) return setSaveStatus("Save cancelled.");
-    setSaveStatus("Saving…");
-    try {
-      const file = await saveExample({ ...drawing(), note });
-      setSaveStatus(`Saved ${file}`);
-    } catch (error) {
-      setSaveStatus(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  };
-
   return (
     <div class="pad">
       <div class="pad-surface">
@@ -410,32 +396,6 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
           <button class="link" onClick={report}>
             Report grading
           </button>
-        )}
-        {import.meta.env.DEV && (
-          <button class="link" onClick={save}>
-            Save drawing
-          </button>
-        )}
-        {import.meta.env.DEV && (
-          <a class="link" href="grader.html" target="_blank" rel="noopener">
-            Examples
-          </a>
-        )}
-        {import.meta.env.DEV && !fixedGrader && GRADERS.length > 1 && (
-          <select
-            class="grader-pick"
-            value={grader.id}
-            onChange={(event) => {
-              const id = event.currentTarget.value;
-              saveSettings({ ...loadSettings(), grader: id });
-              setGrader(graderById(id));
-            }}
-            title="Grader used for the next stroke (dev only)"
-          >
-            {GRADERS.map((g) => (
-              <option value={g.id}>{g.name}</option>
-            ))}
-          </select>
         )}
       </div>
       {saveStatus && <p class="hint small">{saveStatus}</p>}

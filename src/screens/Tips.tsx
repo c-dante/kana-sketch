@@ -1,6 +1,7 @@
 import { useRef, useState } from "preact/hooks";
 import { copyField } from "../clipboard";
 import { QrCode } from "../components/QrCode";
+import { SettingsButton } from "../components/SettingsButton";
 
 const WALLET_ADDRESS = "0x6632e4f98b5f9acecfd264ab21479c5e2d32e431";
 
@@ -15,7 +16,10 @@ export function Tips({ onExit }: { onExit: () => void }) {
         <button class="link" onClick={onExit}>
           ← Home
         </button>
-        <span class="step-label">Tips</span>
+        <span class="header-end">
+          <span class="step-label">Tips</span>
+          <SettingsButton />
+        </span>
       </header>
 
       <h2 class="section-title">Leave a tip</h2>

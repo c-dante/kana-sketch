@@ -120,7 +120,7 @@ export function GraderReview() {
         </a>
         <h1 class="title">Grader review</h1>
         <GraderScores examples={load.examples} />
-        {load.examples.length === 0 && <p class="hint">No examples yet. Use "Save drawing" in the app.</p>}
+        {load.examples.length === 0 && <p class="hint">No examples yet. Use "Report grading" under the drawing pad in the app.</p>}
         {open.map(item)}
         {addressed.length > 0 && (
           <details class="addressed-list">

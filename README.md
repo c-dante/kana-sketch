@@ -52,11 +52,11 @@ Graders are interchangeable. Each one lives in `src/stroke/graders/` and impleme
 - `inspect` returns the grader's measurements and diagrams for the review page.
 
 To try a new grader, add it to `GRADERS` in `src/stroke/graders/index.ts`. New learners get `DEFAULT_GRADER`, and
-anyone can switch graders in Settings. Under `pnpm dev`, a picker under the pad switches too; both save the same
-setting.
+anyone can switch graders in Settings.
 
-In `pnpm dev`, the drawing pad also has a **Save drawing** button that writes every stroke attempt, the verdict and
-grader that judged it, and the sampled reference strokes to `examples/`. Open `/grader.html` to see every grader's
+In `pnpm dev`, **Report grading** under the pad saves the drawing to `examples/`: every stroke attempt, the verdict and
+grader that judged it, and the sampled reference strokes, with your message as its note. Open `/grader.html`, or
+**Examples** on Home, to see every grader's
 verdict, circles and checks for each attempt side by side, and label whether the stroke should be accepted. The list
 shows how many labels each grader agrees with.
 

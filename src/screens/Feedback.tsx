@@ -1,8 +1,7 @@
 import { useState } from "preact/hooks";
-import { Tabs } from "../components/Tabs";
+import { Segmented } from "../components/Segmented";
 import {
   FEEDBACK_KIND_LABELS,
-  FEEDBACK_KINDS,
   FEEDBACK_LIMITS,
   type FeedbackDrawing,
   type FeedbackKind,
@@ -21,6 +20,28 @@ const PLACEHOLDERS: Record<FeedbackKind, string> = {
 const DRAWING_PLACEHOLDER = "What should it have accepted or rejected? Which stroke?";
 
 type Props = { drawing?: FeedbackDrawing; onExit: () => void };
+
+const pathOf = (points: { x: number; y: number }[]) => points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
+
+// The attached drawing as it was graded: the model strokes faintly behind, accepted strokes in ink and rejected ones in red.
+function DrawingPreview({ drawing }: { drawing: FeedbackDrawing }) {
+  const rejected = drawing.attempts.filter((a) => a.verdict !== "ok").length;
+  return (
+    <figure class="feedback-drawing">
+      <svg viewBox="0 0 109 109" role="img" aria-label={`Your drawing of ${drawing.char}`}>
+        {drawing.references.map((stroke) => (
+          <path d={pathOf(stroke)} class="reference" />
+        ))}
+        {drawing.attempts.map((attempt) => (
+          <path d={pathOf(attempt.points)} class={attempt.verdict === "ok" ? "accepted" : "rejected"} />
+        ))}
+      </svg>
+      <figcaption class="hint small">
+        {drawing.attempts.length - rejected} accepted · {rejected} rejected
+      </figcaption>
+    </figure>
+  );
+}
 
 // Send a bug report or idea to the maintainer, optionally with the drawing being graded, showing exactly what will be sent first.
 export function Feedback({ drawing, onExit }: Props) {
@@ -84,7 +105,7 @@ export function Feedback({ drawing, onExit }: Props) {
     <section class="screen">
       {header}
       <h2 class="section-title">Send feedback</h2>
-      <Tabs options={FEEDBACK_KINDS} labels={FEEDBACK_KIND_LABELS} value={kind} onChange={setKind} label="Kind of feedback" />
+      <Segmented label="Kind of feedback" options={FEEDBACK_KIND_LABELS} value={kind} onChange={setKind} />
       <textarea
         class="feedback-field"
         rows={6}
@@ -94,6 +115,7 @@ export function Feedback({ drawing, onExit }: Props) {
         onInput={(e) => setMessage(e.currentTarget.value)}
         aria-label="Message"
       />
+      {drawing && includeDrawing && <DrawingPreview drawing={drawing} />}
       {drawing && (
         <label class="feedback-check">
           <input type="checkbox" checked={includeDrawing} onChange={(e) => setIncludeDrawing(e.currentTarget.checked)} />

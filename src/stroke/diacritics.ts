@@ -4,7 +4,7 @@ import type { Check, Diacritics, Grader, Inspection, Judgement, Mark, Note, Stro
 export const MARK_LIMITS = {
   scale: { min: 0.35, max: 2.2 },
   maxSize: 2,
-  placement: { note: 0.12, reject: 0.25 },
+  placement: { note: 0.12, reject: 0.3 },
   dash: { maxBend: 2 },
   circle: { minPathToSize: 2, maxGap: 0.6, minTurnDegrees: 270, minRoundness: 0.35 },
 };

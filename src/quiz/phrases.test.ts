@@ -62,6 +62,12 @@ describe("phrases", () => {
     for (const p of PHRASES) expect(p.meaning, p.text).not.toMatch(/[[\]|]/);
   });
 
+  it("speak particles as they sound, so は before いります isn't read as はいります (to enter)", () => {
+    const bag = PHRASES.find((p) => p.text === "ふくろはいりますか")!;
+    expect(bag.spoken).toBe("ふくろわいりますか");
+    expect(PHRASES.find((p) => p.text === "こんにちは")!.spoken).toBe("こんにちは");
+  });
+
   it("reject a part kind with no colour", () => {
     expect(() => phraseFrom({ meaning: "", parts: [["これ", "kore", "pronoun"]] })).toThrow(/unknown part kind "pronoun"/);
   });
