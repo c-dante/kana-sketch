@@ -201,6 +201,21 @@ export function headingGap(drawn: Point[], reference: Point[]): { gap: number; t
   return { gap: pairs.reduce((sum, [i, j]) => sum + leftover(i, j), 0) / pairs.length, tilt };
 }
 
+// The median tilt between paired points of two strokes, which one long hook or tail can't skew as it does an average.
+export function medianTilt(drawn: Point[], reference: Point[], pairs: [number, number][]): number {
+  const own = headings(drawn);
+  const ref = headings(reference);
+  const at = (values: number[], k: number) => values[Math.min(k, values.length - 1)]!;
+  const tilts = pairs.map(([i, j]) => wrapDegrees(at(own, i) - at(ref, j))).sort((a, b) => a - b);
+  return tilts[Math.floor(tilts.length / 2)]!;
+}
+
+// How differently two strokes head over their last part, `share` of their length.
+export function endHeadingGap(drawn: Point[], reference: Point[], share: number): number {
+  const last = (points: Point[]) => heading(points[Math.floor((points.length - 1) * (1 - share))]!, points.at(-1)!);
+  return Math.abs(wrapDegrees(last(drawn) - last(reference)));
+}
+
 // Rotate a polyline about its own centre by `degrees` (positive turns the same way as screen headings).
 export function rotate(points: Point[], degrees: number): Point[] {
   const c = centroid(points);

@@ -23,7 +23,7 @@ need to run it once. `dev`, `check` and `build` stop with a reminder if the file
 | `pnpm strokes <file.json>` | A ready-made file: `{"あ": ["<path d>", …], …}`, with strokes in drawing order, on a 109×109 grid |
 
 Every kana in `src/data/hiragana.json` and `src/data/katakana.json` needs at least one stroke. If any are missing, the command names them and
-leaves the existing file unchanged.
+leaves the existing file unchanged. Paths may use the M, L, H, V, C and S commands.
 
 ## Phrase data
 
@@ -66,6 +66,13 @@ fixes one, its test fails with a reminder to remove it from the list.
 
 Neither the endpoint nor `grader.html` is part of the production build.
 
+### Look-alike kana
+
+Strokes can each pass and still add up to another kana, like コ when マ was asked for. When the last base stroke is
+accepted, `withLookAlikeCheck` in `src/stroke/lookalikes.ts` compares the whole drawing with every kana of the same
+script and stroke count, and rejects it if another fits much better (`LOOK_ALIKE_LIMITS.gapRatio`). `pnpm check` draws
+every kana's guide as every other kana and fails if any pair passes.
+
 ### Stroke order
 
 Wrong stroke order is corrected the way a teacher watching would: stop at once, show the right stroke, carry on. It
@@ -103,8 +110,8 @@ its note, ready to label in `/grader.html`.
 
 - `pnpm feedback list` lists reports, newest first, marking those already saved locally.
 - `pnpm feedback show <key>` prints one report.
-- `pnpm feedback pull` saves every new report to `feedback/` and adds reported drawings to `examples/`.
-- `pnpm feedback clear` deletes reports from KV, but only those `pull` has already saved.
+- `pnpm feedback pull` saves every new report to `feedback/`, adds reported drawings to `examples/`, then deletes the
+  saved reports from KV. Reports that arrive meanwhile stay for the next pull.
 
 Add `--local` to any of them to use the Worker running on your machine instead of the deployed one.
 
@@ -121,9 +128,9 @@ To try the real flow locally, without the dev server's stand-in:
 Bump `version` in `package.json` and add a matching entry at the top of [`CHANGELOG.md`](CHANGELOG.md), written for
 learners. `pnpm check` fails if the two don't match. Every pull request must do this: CI runs `pnpm release-check`,
 which fails unless the version is newer than on the base branch. The app shows its version and build commit on the
-home screen, and on the first load after an update it pops up the new features and major fixes the learner hasn't
-seen yet. Put adjustments and small fixes under a `### Details` heading in the release; they show only on the
-changelog screen.
+home screen, and on the first load after an update it pops up the new features the learner hasn't seen yet. Only
+feature releases (`X.Y.0`) pop up. Put fixes and adjustments, and everything in a patch release, under a `### Details`
+heading; they show only on the changelog screen.
 
 ## Deploying
 

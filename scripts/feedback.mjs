@@ -7,12 +7,11 @@ import { addExample, EXAMPLES_DIR, readExamples, replayError } from "../dev/exam
 
 const WORKER_DIR = "kana-sketch-feedback";
 const FEEDBACK_DIR = "feedback";
-const USAGE = `Usage: pnpm feedback <list|show <key>|pull|clear> [--local]
+const USAGE = `Usage: pnpm feedback <list|show <key>|pull> [--local]
 
   list        Reports in the Worker's KV, newest first, with today's count
   show <key>  One report's full JSON
-  pull        Save every report to ${FEEDBACK_DIR}/ and add reported drawings to ${EXAMPLES_DIR}/
-  clear       Delete reports from KV that pull has already saved to ${FEEDBACK_DIR}/
+  pull        Save every report to ${FEEDBACK_DIR}/, add reported drawings to ${EXAMPLES_DIR}/, then delete the saved reports from KV
 
   --local     Use the KV of \`npm run dev\` in ${WORKER_DIR}/ instead of the deployed Worker`;
 
@@ -65,7 +64,8 @@ async function pull() {
   const examples = new Set((await readExamples(EXAMPLES_DIR)).map(({ example }) => example.source).filter(Boolean));
   let saved = 0;
   let drawings = 0;
-  for (const { name } of reportKeys()) {
+  const names = reportKeys().map(({ name }) => name);
+  for (const name of names) {
     if (existsSync(fileFor(name))) continue;
     const report = JSON.parse(wrangler("key", "get", name));
     await writeFile(fileFor(name), JSON.stringify({ key: name, ...report }, null, 2) + "\n");
@@ -83,25 +83,24 @@ async function pull() {
   }
   console.log(`Saved ${saved} new report${saved === 1 ? "" : "s"} to ${FEEDBACK_DIR}/ and ${drawings} drawing${drawings === 1 ? "" : "s"} to ${EXAMPLES_DIR}/.`);
   if (drawings) console.log("Open /grader.html under pnpm dev to review the drawings.");
+  await deleteSaved(names);
 }
 
-async function clear() {
-  const keys = reportKeys().map(({ name }) => name);
-  const pulled = keys.filter((name) => existsSync(fileFor(name)));
-  if (pulled.length < keys.length) console.log(`Keeping ${keys.length - pulled.length} report(s) not pulled yet; run \`pnpm feedback pull\` first to clear them too.`);
-  if (pulled.length === 0) return console.log("Nothing to clear.");
-  for (const name of pulled) JSON.parse(await readFile(fileFor(name), "utf8"));
+// Delete these reports from KV, failing before any deletion if one has no readable file in feedback/.
+async function deleteSaved(names) {
+  if (names.length === 0) return;
+  for (const name of names) JSON.parse(await readFile(fileFor(name), "utf8"));
   const list = join(tmpdir(), `kana-sketch-clear-${process.pid}.json`);
-  await writeFile(list, JSON.stringify(pulled));
+  await writeFile(list, JSON.stringify(names));
   try {
     wrangler("bulk", "delete", list, "--force");
   } finally {
     await rm(list);
   }
-  console.log(`Deleted ${pulled.length} pulled report${pulled.length === 1 ? "" : "s"} from KV.`);
+  console.log(`Deleted ${names.length} saved report${names.length === 1 ? "" : "s"} from KV.`);
 }
 
-const COMMANDS = { list, show, pull, clear };
+const COMMANDS = { list, show, pull };
 
 if (!COMMANDS[command]) {
   console.error(USAGE);

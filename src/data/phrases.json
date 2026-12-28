@@ -4,6 +4,11 @@
   { "meaning": "[Please|0]", "categories": ["basics"], "parts": [["おねがいします", "onegai shimasu", "expression", "0 2"]] },
   { "meaning": "[Hello|0]", "categories": ["basics"], "parts": [["こんにちは", "konnichiwa", "expression", "5"]] },
   { "meaning": "[Nice to meet you|0]", "categories": ["basics"], "parts": [["はじめまして", "hajimemashite", "expression", "4"]] },
+  {
+    "meaning": "[I look forward to getting to know you|0,1] (said after はじめまして)",
+    "categories": ["basics"],
+    "parts": [["よろしく", "yoroshiku", "adverb", "0"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
   { "meaning": "[Good morning|0]", "categories": ["basics"], "parts": [["おはようございます", "ohayou gozaimasu", "expression", "0 4"]] },
   { "meaning": "[Good evening|0]", "categories": ["basics"], "parts": [["こんばんは", "konbanwa", "expression", "5"]] },
   { "meaning": "[Thank you|0]", "categories": ["basics"], "parts": [["ありがとうございます", "arigatou gozaimasu", "expression", "2 4"]] },
@@ -99,6 +104,7 @@
   { "meaning": "[Thank you for the meal|0]", "categories": ["restaurant"], "parts": [["ごちそうさまでした", "gochisousama deshita", "expression", "0 1"]] },
   { "meaning": "[Table for one|0,1]", "categories": ["restaurant"], "parts": [["ひとり", "hitori", "noun", "2"], ["です", "desu", "copula", "1"]] },
   { "meaning": "[Table for two|0,1]", "categories": ["restaurant"], "parts": [["ふたり", "futari", "noun", "3"], ["です", "desu", "copula", "1"]] },
+  { "meaning": "[Table for three|0,1]", "categories": ["restaurant"], "parts": [["さんにん", "sannin", "noun", "3"], ["です", "desu", "copula", "1"]] },
   {
     "meaning": "[The menu|0], [please|2]",
     "categories": ["restaurant"],
@@ -358,9 +364,14 @@
     ]
   },
   {
-    "meaning": "[Two|1] [adults|0], [please|2]",
+    "meaning": "[Two people|0], [please|1]",
     "categories": ["sightseeing", "transit"],
-    "parts": [["おとな", "otona", "noun", "0"], ["ふたり", "futari", "noun", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+    "parts": [["ふたり", "futari", "noun", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
+  },
+  {
+    "meaning": "[Three people|0], [please|1]",
+    "categories": ["sightseeing", "transit"],
+    "parts": [["さんにん", "sannin", "noun", "3"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
   },
   {
     "meaning": "[Where|2] [is|3] [the temple|0][?|4]",

@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { diacriticsOf, type Kana } from "../data/kana";
+import type { Kana } from "../data/kana";
 import { compactDrawing, type PadDrawing, type StrokeAttempt } from "../examples";
 import { feedbackEnabled } from "../feedback-client";
 import { OpenOverlay } from "../navigation";
@@ -10,7 +10,7 @@ import type { Grader, Judgement, Note } from "../stroke/grader";
 import { activeGrader } from "../settings";
 import { applyFix, markPath } from "../stroke/marks";
 import { regrade } from "../stroke/regrade";
-import { samplePath } from "../stroke/sample";
+import { targetFor } from "../stroke/target";
 import { ReplayButton, StrokeAnimation } from "./StrokeDemo";
 
 const UNITS = 109;
@@ -157,7 +157,7 @@ function AnswerOutline({ kana }: { kana: Kana }) {
 
 // The pad's state for strokes already drawn: each judged afresh, rejections counted as mistakes but kept as ink.
 function startingPoint(grader: Grader, ink: Point[][], kana: Kana) {
-  const graded = regrade(grader, ink, kana.strokes.map(samplePath), diacriticsOf(kana));
+  const graded = regrade(grader, ink, targetFor(kana));
   const mistakes = emptyTally();
   for (const { judgement } of graded) if (!judgement.ok) mistakes[judgement.reason] += 1;
   const notes: Feedback[] = graded.flatMap(({ points, judgement }) =>
@@ -200,7 +200,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const attemptsRef = useRef<StrokeAttempt[]>(start.attempts);
 
-  const references = useMemo(() => kana.strokes.map(samplePath), [kana]);
+  const target = useMemo(() => targetFor(kana), [kana]);
   const finished = inked.length >= kana.strokes.length;
   const locked = (finished && policy.lockWhenFinished) || revealed;
   const guideShown = guide && guidePlayed;
@@ -274,20 +274,21 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     if (!drawn || drawn.length < MIN_POINTS) return repaint();
     if (finished) return setInked([...inked, drawn]);
 
-    const result = grader.judge({ drawn, accepted: inked, references, diacritics: diacriticsOf(kana) });
+    const result = grader.judge({ ...target, drawn, accepted: inked });
     attemptsRef.current.push(attemptFrom(grader, inked.length, drawn, result, policy.keepRejected));
     setJudgement(result);
     if (result.ok) return accept(drawn, result.notes, mistakes);
     const tally = { ...mistakes, [result.reason]: mistakes[result.reason] + 1 };
     setMistakes(tally);
-    if (policy.keepRejected) return accept(drawn, result.notes, tally, true, inked, inked.length - (result.rewind ?? 0));
-    setRejected(drawn);
-    if (result.reason !== "order") return setFailsOnStroke(failsOnStroke + 1);
+    const outOfOrder = result.reason === "order";
     const kept = inked.slice(0, inked.length - (result.rewind ?? 0));
+    if (policy.keepRejected) return accept(drawn, result.notes, tally, true, inked, outOfOrder ? kept.length : inked.length);
+    setRejected(drawn);
     const taken = inked.slice(kept.length);
     setInked(kept);
     setNotes(notes.filter((f) => !taken.includes(f.stroke)));
     setRewound(taken);
+    if (!outOfOrder) return setFailsOnStroke(failsOnStroke + 1);
     setFailsOnStroke(FAILS_BEFORE_HINT);
     setOrderDemo({ stroke: kept.length, run: (orderDemo?.run ?? 0) + 1 });
   };
@@ -330,7 +331,7 @@ export function DrawPad({ kana, guide, revealed = false, onDone, grader: fixedGr
     setSaveStatus(null);
   };
 
-  const drawing = (): PadDrawing => ({ char: kana.char, mode: guide ? "trace" : "recall", attempts: attemptsRef.current, references });
+  const drawing = (): PadDrawing => ({ char: kana.char, mode: guide ? "trace" : "recall", attempts: attemptsRef.current, references: target.references });
 
   const report = () => {
     if (attemptsRef.current.length === 0) return setSaveStatus("Draw the kana first, then report how it was graded.");

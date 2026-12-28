@@ -1,5 +1,5 @@
-// changes are the new features and major fixes the what's-new popup shows; details are smaller adjustments, shown
-// only on the changelog screen.
+// changes are the new features the what's-new popup shows for a feature release; details are smaller adjustments. The
+// changelog screen shows both, for every release.
 export type Release = { version: string; date: string; changes: string[]; details: string[] };
 
 const HEADING = /^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})$/;
@@ -45,10 +45,13 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-// Releases to show on load, counting only those with highlights. A brand-new learner sees none. Someone who used the
-// app before versions were tracked sees the latest. Everyone else sees each one newer than the last version they saw.
+const isPatch = ({ version }: Release) => !version.endsWith(".0");
+
+// Releases to show on load, counting only feature releases (X.Y.0) with highlights. A brand-new learner sees none.
+// Someone who used the app before versions were tracked sees the latest. Everyone else sees each one newer than the
+// last version they saw.
 export function whatsNew(releases: Release[], lastSeen: string | null, hasProgress: boolean): Release[] {
-  const highlighted = releases.filter((r) => r.changes.length > 0);
+  const highlighted = releases.filter((r) => !isPatch(r) && r.changes.length > 0);
   if (lastSeen === null) return hasProgress ? highlighted.slice(0, 1) : [];
   return highlighted.filter((r) => compareVersions(r.version, lastSeen) > 0);
 }

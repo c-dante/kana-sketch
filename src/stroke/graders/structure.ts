@@ -5,10 +5,12 @@ import {
   centroid,
   crossings,
   distance,
+  endHeadingGap,
   nearestOnPolyline,
   fitFrame,
   headingGap,
   localTurns,
+  medianTilt,
   pathLength,
   resample,
   rotate,
@@ -25,16 +27,18 @@ export const LIMITS = {
   headingGapDegrees: 18,
   placement: { note: 0.12, reject: 0.3 },
   length: { min: 0.6, max: 1.6, reject: { min: 0.4, max: 2.2 } },
-  slantDegrees: 25,
+  slantDegrees: { straight: 17, curved: 25, reject: 35 },
+  straightness: 0.95,
+  endCurl: { share: 0.15, degrees: 45 },
   minDetailLength: 40,
   reach: 0.75,
   minCurveLength: 25,
   minShapeLength: 12,
   reversedRatio: 0.6,
   corner: { minDegrees: 75, marginDegrees: 45, smoothDegrees: 45, span: 2, slack: 4, endTrim: 6, tailOverlap: 0.1 },
-  join: { guide: 0.04, drawn: 0.05, foldBack: 0.5, along: 0.15 },
+  join: { guide: 0.04, drawn: 0.05, foldBack: 0.5, tip: 0.05, along: { atTip: 0.15, inside: 0.3 }, cutThrough: 0.15 },
   loopSize: 0.08,
-  crossing: { nearEnd: 0.06, overshoot: 0.05 },
+  crossing: { nearEnd: 0.06, overshoot: 0.05, midway: 0.25 },
   flick: { minDegrees: 90 },
 };
 
@@ -71,12 +75,17 @@ type Measurement = {
   placement: number;
   lengthRatio: number | null;
   slant: number | null;
+  slantLimit: number;
+  isStraight: boolean;
+  // The average tilt is past the limit only because the end curls away; the rest of the stroke isn't tilted.
+  endCurls: boolean;
   loops: { drawn: Point[]; reference: Point[] } | null;
   reach: { reference: number; drawn: number } | null;
   corners: { angular: Corner | null; rounded: Corner | null } | null;
   join: { at: Point; gap: [Point, Point]; reference: number; drawn: number } | null;
   touches: Touch[];
-  crossings: { stroke: number; drawn: Point[]; reference: Point[]; toward: { from: Point; to: Point } }[];
+  // `midway`: the guide crosses around this stroke's middle, so a miss is a different shape, not an end falling short.
+  crossings: { stroke: number; drawn: Point[]; reference: Point[]; midway: boolean; toward: { from: Point; to: Point } }[];
   flick: "none" | "matched" | "left off";
   // Where the left-off flick's tip would be on the learner's character.
   flickTip: Point | null;
@@ -270,6 +279,15 @@ function measure(input: StrokeInput): Measurement {
   return { ...full, flick: "matched" };
 }
 
+const straight = (points: Point[]) => distance(points[0]!, points.at(-1)!) >= LIMITS.straightness * pathLength(points);
+
+// How a stroke is tilted overall: a straight one by its average, a curved one by whichever of its average and median is less.
+function overallTilt(drawn: Point[], expected: Point[], average: number): number {
+  if (straight(expected)) return average;
+  const median = medianTilt(drawn, expected, align(sizeless(drawn), sizeless(expected)));
+  return Math.abs(median) < Math.abs(average) ? median : average;
+}
+
 function measureAgainst(input: StrokeInput, references: Point[][], flick: Measurement["flick"]): Measurement {
   const index = input.accepted.length;
   const drawn = resample(input.drawn);
@@ -282,6 +300,9 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
   const heading = curvy ? headingGap(drawn, expected) : null;
   const [start, end] = [drawn[0]!, drawn.at(-1)!];
   const [refStart, refEnd] = [expected[0]!, expected.at(-1)!];
+  const isStraight = straight(expected);
+  const slantLimit = isStraight ? LIMITS.slantDegrees.straight : LIMITS.slantDegrees.curved;
+  const slant = heading && original >= LIMITS.minDetailLength ? overallTilt(drawn, expected, heading.tilt) : null;
   return {
     frame,
     expected,
@@ -292,8 +313,15 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
     shapeGap: isDot ? null : shapeGap(heading ? rotate(drawn, -heading.tilt) : drawn, expected),
     heading,
     placement: distance(centroid(drawn), centroid(expected)) / size,
-    lengthRatio: index === 0 || original < LIMITS.minDetailLength ? null : pathLength(drawn) / pathLength(expected),
-    slant: heading && original >= LIMITS.minDetailLength ? heading.tilt : null,
+    lengthRatio: index === 0 || isDot ? null : pathLength(drawn) / pathLength(expected),
+    slant,
+    slantLimit,
+    isStraight,
+    endCurls:
+      slant !== null &&
+      Math.abs(slant) <= slantLimit &&
+      Math.abs(heading!.tilt) > slantLimit &&
+      endHeadingGap(drawn, expected, LIMITS.endCurl.share) > LIMITS.endCurl.degrees,
     loops: isDot ? null : { drawn: loopsIn(drawn, size), reference: loopsIn(expected, size) },
     reach: isDot ? null : reach(drawn, expected),
     corners: original >= LIMITS.minDetailLength ? corners(input.drawn, expected) : null,
@@ -305,12 +333,16 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
       input.accepted.map((_, stroke) => applyFrame(frame, references[stroke]!)),
       size,
     ),
-    crossings: input.accepted.map((points, stroke) => ({
-      stroke,
-      drawn: crossingsBetween(drawn, resample(points), size),
-      reference: crossingsBetween(expected, applyFrame(frame, references[stroke]!), size),
-      toward: towardCrossing(drawn, resample(points), size),
-    })),
+    crossings: input.accepted.map((points, stroke) => {
+      const reference = crossingsBetween(expected, applyFrame(frame, references[stroke]!), size);
+      return {
+        stroke,
+        drawn: crossingsBetween(drawn, resample(points), size),
+        reference,
+        midway: reference.some((at) => Math.abs(alongOf(at, expected) - 0.5) <= 0.5 - LIMITS.crossing.midway),
+        toward: towardCrossing(drawn, resample(points), size),
+      };
+    }),
     flick,
     flickTip: null,
   };
@@ -320,7 +352,13 @@ const isReversed = (m: Measurement) => m.reversedEnds < m.forwardEnds * LIMITS.r
 
 const loopMismatch = ({ loops }: Measurement) => loops !== null && loops.drawn.length > 0 !== loops.reference.length > 0;
 
-const slanted = ({ slant }: Measurement) => slant !== null && Math.abs(slant) > LIMITS.slantDegrees;
+const slanted = ({ slant, slantLimit }: Measurement) => slant !== null && Math.abs(slant) > slantLimit;
+
+// A straight stroke pointing a clearly different way, like the second of ハ drawn nearly flat.
+const tippedOver = ({ slant, isStraight }: Measurement) =>
+  isStraight && slant !== null && Math.abs(slant) > LIMITS.slantDegrees.reject;
+
+const missedCrossing = (m: Measurement) => m.crossings.find((c) => c.midway && c.drawn.length === 0);
 
 const stopsShort = ({ reach }: Measurement) => reach !== null && reach.reference < LIMITS.reach;
 
@@ -329,17 +367,31 @@ const runsOn = ({ reach }: Measurement) => reach !== null && reach.drawn < LIMIT
 const gaps = (m: Measurement) =>
   m.touches.filter((t) => t.drawn > LIMITS.join.drawn && m.crossings[t.stroke]!.drawn.length === 0);
 
+// How far off a join may be: less at an earlier stroke's very tip, where it changes the character's shape the most.
+const joinLimit = (along: number) =>
+  Math.min(along, 1 - along) <= LIMITS.join.tip ? LIMITS.join.along.atTip : LIMITS.join.along.inside;
+
 const joinsElsewhere = (m: Measurement) =>
-  m.touches.filter((t) => t.along && !gaps(m).includes(t) && Math.abs(t.along.drawn - t.along.reference) > LIMITS.join.along);
+  m.touches.filter((t) => t.along && !gaps(m).includes(t) && Math.abs(t.along.drawn - t.along.reference) > joinLimit(t.along.drawn));
+
+// An end that should rest on an earlier stroke but lies well past it, cutting through, as when テ is drawn like チ.
+const cutsThrough = (m: Measurement) =>
+  m.touches.find(({ stroke, whose, drawn }) => {
+    const crossing = m.crossings[stroke]!;
+    return whose === "this" && drawn > LIMITS.join.cutThrough && crossing.drawn.length > 0 && crossing.reference.length === 0;
+  });
 
 const opensUp = (m: Measurement) => m.join !== null && m.join.drawn > LIMITS.join.drawn && !loopMismatch(m);
 
-const wrongSize = ({ lengthRatio }: Measurement) =>
-  lengthRatio !== null && (lengthRatio < LIMITS.length.reject.min || lengthRatio > LIMITS.length.reject.max);
+// Short strokes are only rejected for being too long, since ticks are often written tiny.
+const wrongSize = ({ lengthRatio, isShort }: Measurement) =>
+  lengthRatio !== null && (lengthRatio > LIMITS.length.reject.max || (!isShort && lengthRatio < LIMITS.length.reject.min));
+
+const offLength = ({ lengthRatio, isShort }: Measurement) =>
+  lengthRatio !== null && !isShort && (lengthRatio < LIMITS.length.min || lengthRatio > LIMITS.length.max);
 
 // Placed and sized well enough to need no note, so a later stroke it also resembles can't be what was meant.
-const closeFit = ({ placement, lengthRatio }: Measurement) =>
-  placement <= LIMITS.placement.note && (lengthRatio === null || (lengthRatio >= LIMITS.length.min && lengthRatio <= LIMITS.length.max));
+const closeFit = (m: Measurement) => m.placement <= LIMITS.placement.note && !offLength(m) && !wrongSize(m);
 
 const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= LIMITS.shapeGap;
 
@@ -360,6 +412,27 @@ function worstSpot(drawn: Point[], expected: Point[]): Point {
   return drawn[i]!;
 }
 
+const tiltNote = (degrees: number, drawn: Point[]): Note => ({
+  message: `Tilt this a little ${degrees > 0 ? "anticlockwise" : "clockwise"} to match the guide.`,
+  mark: { kind: "turn", at: centroid(drawn), degrees: -degrees },
+  fix: { kind: "rotate", degrees: -degrees },
+});
+
+const crossNote = ({ stroke, toward: { from, to } }: Measurement["crossings"][number]): Note => ({
+  message: `This should cross stroke ${stroke + 1}.`,
+  mark: arrow(from, to),
+  fix: { kind: "shift", by: { x: to.x - from.x, y: to.y - from.y } },
+});
+
+// Why a shape was rejected:a missing loop, a tilt if turning the stroke would fix it, or else its worst spot.
+function shapeNote(m: Measurement, drawn: Point[]): Note {
+  if (m.loops && loopMismatch(m) && m.loops.reference.length > 0)
+    return { message: "This should loop round and cross itself here.", mark: spot(m.loops.reference[0]!) };
+  const { tilt } = headingGap(drawn, m.expected);
+  if (headingFits(m) && shapeGap(rotate(drawn, -tilt), m.expected) <= LIMITS.shapeGap / 2) return tiltNote(tilt, drawn);
+  return { message: "The shape is off around the circle.", mark: spot(worstSpot(drawn, m.expected)) };
+}
+
 // Feedback that doesn't block the stroke: proportions, slant, loops, where it ends, and crossings.
 function feedback(m: Measurement, drawn: Point[]): Note[] {
   const notes: Note[] = [];
@@ -369,7 +442,7 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
       mark: arrow(centroid(drawn), centroid(m.expected)),
       fix: { kind: "shift", by: { x: centroid(m.expected).x - centroid(drawn).x, y: centroid(m.expected).y - centroid(drawn).y } },
     });
-  if (m.lengthRatio !== null && (m.lengthRatio < LIMITS.length.min || m.lengthRatio > LIMITS.length.max)) {
+  if (m.lengthRatio !== null && offLength(m)) {
     const fix = { kind: "scale" as const, factor: 1 / m.lengthRatio };
     notes.push({
       message: m.lengthRatio < LIMITS.length.min ? "A bit short next to the rest." : "A bit long next to the rest.",
@@ -377,12 +450,8 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
       fix,
     });
   }
-  if (m.slant !== null && slanted(m))
-    notes.push({
-      message: `Tilt this a little ${m.slant > 0 ? "anticlockwise" : "clockwise"} to match the guide.`,
-      mark: { kind: "turn", at: centroid(drawn), degrees: -m.slant },
-      fix: { kind: "rotate", degrees: -m.slant },
-    });
+  if (m.slant !== null && slanted(m)) notes.push(tiltNote(m.slant, drawn));
+  if (m.endCurls) notes.push({ message: "The end curls too far here; ease it off.", mark: spot(drawn.at(-1)!) });
   if (m.loops && loopMismatch(m))
     notes.push(
       m.loops.reference.length > 0
@@ -421,12 +490,7 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
       fix: { kind: "shift", by: { x: t.along!.target.x - t.from.x, y: t.along!.target.y - t.from.y } },
     });
   for (const c of m.crossings) {
-    if (c.reference.length > 0 && c.drawn.length === 0)
-      notes.push({
-        message: `This should cross stroke ${c.stroke + 1}.`,
-        mark: arrow(c.toward.from, c.toward.to),
-        fix: { kind: "shift", by: { x: c.toward.to.x - c.toward.from.x, y: c.toward.to.y - c.toward.from.y } },
-      });
+    if (c.reference.length > 0 && c.drawn.length === 0) notes.push(crossNote(c));
     if (c.reference.length === 0 && c.drawn.length > 0)
       notes.push({ message: `This shouldn't cross stroke ${c.stroke + 1}.`, mark: spot(c.drawn[0]!) });
   }
@@ -462,7 +526,7 @@ function judge(input: StrokeInput): Judgement {
       reason: "direction",
       notes: [{ message: "Right stroke, wrong direction. Start from the circle.", mark: spot(m.expected[0]!) }],
     };
-  const fits = shapeFits(m) && m.placement <= LIMITS.placement.reject && !wrongSize(m);
+  const fits = shapeFits(m) && !tippedOver(m) && m.placement <= LIMITS.placement.reject && !wrongSize(m);
   const references = input.references.map((r) => resample(r));
   const later = fits && closeFit(m) ? null : matchesLaterStroke(drawn, input, references);
   if (later !== null)
@@ -480,12 +544,9 @@ function judge(input: StrokeInput): Judgement {
     return {
       ok: false,
       reason: "shape",
-      notes: [
-        m.loops && loopMismatch(m) && m.loops.reference.length > 0
-          ? { message: "This should loop round and cross itself here.", mark: spot(m.loops.reference[0]!) }
-          : { message: "The shape is off around the circle.", mark: spot(worstSpot(drawn, m.expected)) },
-      ],
+      notes: [shapeNote(m, drawn)],
     };
+  if (tippedOver(m)) return { ok: false, reason: "shape", notes: [tiltNote(m.slant!, drawn)] };
   if (m.placement > LIMITS.placement.reject)
     return {
       ok: false,
@@ -509,6 +570,20 @@ function judge(input: StrokeInput): Judgement {
         },
       ],
     };
+  const through = cutsThrough(m);
+  if (through)
+    return {
+      ok: false,
+      reason: "position",
+      notes: [
+        {
+          message: `${through.end === "start" ? "Start" : "End"} this on stroke ${through.stroke + 1}; it shouldn't cut through it.`,
+          mark: arrow(through.from, through.along!.target),
+        },
+      ],
+    };
+  const missed = missedCrossing(m);
+  if (missed) return { ok: false, reason: "position", notes: [crossNote(missed)] };
   return { ok: true, notes };
 }
 
@@ -520,7 +595,7 @@ function checks(m: Measurement): Check[] {
     value: `${c.drawn.length > 0 ? "yes" : "no"} (guide: ${c.reference.length > 0 ? "yes" : "no"})`,
     limit: "same",
     passed: c.drawn.length > 0 === c.reference.length > 0,
-    about: `Whether this stroke crosses stroke ${c.stroke + 1}, compared with the guide. Crossings within ${LIMITS.crossing.nearEnd} of your character's size of either stroke's end count as touching. Feedback only.`,
+    about: `Whether this stroke crosses stroke ${c.stroke + 1}, compared with the guide. Crossings within ${LIMITS.crossing.nearEnd} of your character's size of either stroke's end count as touching. Missing one rejects the stroke when the guide crosses around its middle; otherwise it's feedback only.`,
   }));
   return [
     {
@@ -575,15 +650,15 @@ function checks(m: Measurement): Check[] {
       label: "Length",
       value: fixed(m.lengthRatio),
       limit: `note outside ${LIMITS.length.min}–${LIMITS.length.max}×, reject outside ${LIMITS.length.reject.min}–${LIMITS.length.reject.max}×`,
-      passed: m.lengthRatio === null || (m.lengthRatio >= LIMITS.length.min && m.lengthRatio <= LIMITS.length.max),
-      about: `Length compared with the guide at your character's size. A note outside the first range, a rejection outside the second, which usually means a different stroke was drawn; skipped for the first stroke and strokes under ${LIMITS.minDetailLength} units.`,
+      passed: !offLength(m) && !wrongSize(m),
+      about: `Length compared with the guide at your character's size. A note outside the first range, a rejection outside the second, which usually means a different stroke was drawn; skipped for the first stroke and dots. Strokes under ${LIMITS.minDetailLength} units are only rejected for being too long.`,
     },
     {
       label: "Slant",
       value: m.slant === null ? "skipped" : `${m.slant.toFixed(0)}°`,
-      limit: `± ${LIMITS.slantDegrees}°`,
+      limit: `± ${m.slantLimit}°`,
       passed: !slanted(m),
-      about: `How much your stroke is tilted against the guide overall (positive is clockwise), up to 45°. Feedback only; skipped for strokes under ${LIMITS.minDetailLength} units.`,
+      about: `How much your stroke is tilted against the guide overall (positive is clockwise), up to 45°. The limit is lower for straight strokes, where a tilt shows more, and past ${LIMITS.slantDegrees.reject}° rejects them. For curved strokes one long hook doesn't count as a tilt. Skipped for strokes under ${LIMITS.minDetailLength} units.`,
     },
     {
       label: "Loops",
@@ -627,7 +702,7 @@ function checks(m: Measurement): Check[] {
       value:
         `${t.drawn.toFixed(2)} at ${t.whose === "this" ? "this" : "its"} ${t.end} (guide ${t.reference.toFixed(2)})` +
         (t.along ? `, ${t.along.drawn.toFixed(2)} along it (guide ${t.along.reference.toFixed(2)})` : ""),
-      limit: `≤ ${LIMITS.join.drawn}, or crosses` + (t.along ? `; within ${LIMITS.join.along} along` : ""),
+      limit: `≤ ${LIMITS.join.drawn}, or crosses` + (t.along ? `; within ${joinLimit(t.along.drawn)} along` : ""),
       passed: !gaps(m).includes(t) && !joinsElsewhere(m).includes(t),
       about:
         (t.whose === "this"
@@ -635,7 +710,7 @@ function checks(m: Measurement): Check[] {
           : `In the guide the ${t.end} of stroke ${t.stroke + 1} touches this stroke`) +
         "; this is the gap in yours, as a share of your character's size" +
         (t.along ? `, and how far along stroke ${t.stroke + 1} they meet, 0 at its start and 1 at its end` : "") +
-        ". Feedback only.",
+        `. Feedback only, unless this stroke's own end is over ${LIMITS.join.cutThrough} away and it cuts through, which rejects it.`,
     })),
     ...crossingRows,
   ];
@@ -649,8 +724,8 @@ export const structureGrader: Grader = {
   name: "Structure",
   about:
     "Fits your character's size and position from the strokes you've drawn, then compares each stroke's shape with " +
-    "size removed. Rejects only for order, direction, shape or a stroke far out of place; slant, length, curl and " +
-    "crossings come back as notes.",
+    "size removed. Rejects for order, direction, shape, a stroke far out of place, or a tilt, length or crossing that's " +
+    "far off; smaller slips come back as notes.",
   judge,
   inspect(input) {
     const m = measure(input);
