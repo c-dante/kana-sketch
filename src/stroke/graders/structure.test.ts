@@ -107,7 +107,70 @@ describe("structure grader", () => {
     const second = [...line({ x: 45, y: 30 }, { x: 80, y: 30 }), ...line({ x: 80, y: 30 }, { x: 35, y: 90 })];
     const atTip = [...line({ x: 50, y: 20 }, { x: 85, y: 20 }), ...line({ x: 85, y: 20 }, { x: 40, y: 80 })];
     const messages = (drawn: Point[]) => judge(drawn, [first], [first, second]).notes.map((n) => n.message);
+    const lower = second.map((p) => ({ x: p.x - 4, y: p.y + 8 }));
     expect(messages(second)).toEqual([]);
+    expect(messages(lower)).toEqual([]);
     expect(messages(atTip)).toContain("Start this where the arrow points on stroke 1, not nearer its start.");
+  });
+
+  it("rejects a stroke that cuts through the one it should start on, as when テ is drawn like チ", () => {
+    const stem = (top: number) => line({ x: 55, y: top }, { x: 55, y: 90 });
+    const references = [horizontal, stem(30)];
+    expect(judge(stem(26), [horizontal], references).ok).toBe(true);
+    expect(judge(stem(5), [horizontal], references)).toMatchObject({
+      ok: false,
+      reason: "position",
+      notes: [{ message: "Start this on stroke 1; it shouldn't cut through it." }],
+    });
+  });
+
+  it("rejects a short stroke drawn far too long, as in the third of ホ, but not one drawn tiny", () => {
+    const tick = (length: number) => line({ x: 30 + length * 0.1, y: 70 - length / 2 }, { x: 30 - length * 0.1, y: 70 + length / 2 });
+    const references = [...cross, tick(24)];
+    expect(judge(tick(65), cross, references)).toMatchObject({ ok: false, reason: "shape" });
+    expect(judge(tick(8), cross, references).ok).toBe(true);
+  });
+
+  it("notes a straight stroke tilted a little, but rejects one pointing another way, as in ハ drawn nearly flat", () => {
+    const first = line({ x: 39, y: 37 }, { x: 17, y: 73 });
+    const references = [first, line({ x: 66, y: 36 }, { x: 94, y: 70 })];
+    const tilt = "Tilt this a little clockwise to match the guide.";
+    expect(judge(line({ x: 62, y: 42 }, { x: 98, y: 64 }), [first], references)).toMatchObject({ ok: true, notes: [{ message: tilt }] });
+    expect(judge(line({ x: 58, y: 51 }, { x: 102, y: 55 }), [first], references)).toMatchObject({
+      ok: false,
+      reason: "shape",
+      notes: [{ message: tilt }],
+    });
+  });
+
+  it("points at a hook that curls too far instead of calling the whole stroke tilted, as in ぜ", () => {
+    const path = (...corners: [number, number][]) => corners.map(([x, y]) => ({ x, y }));
+    const guide = path([70, 18], [73, 27], [73, 36], [73, 46], [72, 56], [71, 65], [63, 68], [61, 66]);
+    const hooked = path([77, 19], [76, 34], [73, 49], [71, 56], [65, 55], [58, 48], [58, 45]);
+    const messages = judge(hooked, [], [guide]).notes.map((n) => n.message);
+    expect(messages).toContain("The end curls too far here; ease it off.");
+    expect(messages.join()).not.toContain("Tilt");
+  });
+
+  it("rejects a stroke that only touches one it should cross midway, as in ヌ, but not one whose end falls just short", () => {
+    const bar = line({ x: 20, y: 50 }, { x: 90, y: 50 });
+    const midway = [bar, line({ x: 55, y: 30 }, { x: 55, y: 75 })];
+    expect(judge(line({ x: 55, y: 51 }, { x: 55, y: 90 }), [bar], midway)).toMatchObject({
+      ok: false,
+      reason: "position",
+      notes: [{ message: "This should cross stroke 1." }],
+    });
+    const nearTop = [bar, line({ x: 55, y: 38 }, { x: 55, y: 100 })];
+    expect(judge(line({ x: 55, y: 51 }, { x: 55, y: 104 }), [bar], nearTop).ok).toBe(true);
+  });
+
+  it("names the tilt when it's all that's wrong with a rejected short stroke, as in シ", () => {
+    const first = line({ x: 39, y: 19 }, { x: 51, y: 28 });
+    const references = [first, line({ x: 26, y: 42 }, { x: 38, y: 50 })];
+    expect(judge(line({ x: 28, y: 38 }, { x: 34, y: 54 }), [first], references)).toMatchObject({
+      ok: false,
+      reason: "shape",
+      notes: [{ message: "Tilt this a little anticlockwise to match the guide." }],
+    });
   });
 });
