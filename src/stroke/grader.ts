@@ -25,7 +25,10 @@ export type Diacritics = { kind: "dakuten" | "handakuten"; first: number };
 // Another kana the drawing could turn out to be, with as many strokes as the base kana.
 export type LookAlike = { char: string; references: Point[][] };
 
-export type Target = { references: Point[][]; diacritics?: Diacritics; lookAlikes?: LookAlike[] };
+// The line a kana's strokes start along: x for one above the other, as in ン, or y for the same height, as in ソ.
+export type StartAxis = "x" | "y";
+
+export type Target = { references: Point[][]; diacritics?: Diacritics; lookAlikes?: LookAlike[]; startAxis?: StartAxis };
 
 export type StrokeInput = Target & { drawn: Point[]; accepted: Point[][] };
 

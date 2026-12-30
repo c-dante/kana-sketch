@@ -1,7 +1,6 @@
 import {
   align,
   applyFrame,
-  centered,
   centroid,
   crossings,
   distance,
@@ -15,16 +14,20 @@ import {
   resample,
   rotate,
   selfLoops,
+  shapeGap,
+  sizeless,
   type Frame,
   type Point,
 } from "../geometry";
 import { applyFix } from "../marks";
-import { expectedStroke, type Check, type Grader, type Judgement, type Mark, type Note, type StrokeInput } from "../grader";
+import { expectedStroke, type Check, type Grader, type Judgement, type Mark, type Note, type StartAxis, type StrokeInput } from "../grader";
 
 export const LIMITS = {
   scale: { min: 0.35, max: 2.2 },
   shapeGap: 0.45,
+  flickShapeGap: 0.55,
   headingGapDegrees: 18,
+  headingLeewayDegrees: 25,
   placement: { note: 0.12, reject: 0.3 },
   length: { min: 0.6, max: 1.6, reject: { min: 0.4, max: 2.2 } },
   slantDegrees: { straight: 17, curved: 25, reject: 35 },
@@ -40,6 +43,8 @@ export const LIMITS = {
   loopSize: 0.08,
   crossing: { nearEnd: 0.06, overshoot: 0.05, midway: 0.25 },
   flick: { minDegrees: 90 },
+  legs: { ratio: 1.8, minShare: 0.3 },
+  startLine: 0.15,
 };
 
 const DETAIL_COUNT = 64;
@@ -89,21 +94,14 @@ type Measurement = {
   flick: "none" | "matched" | "left off";
   // Where the left-off flick's tip would be on the learner's character.
   flickTip: Point | null;
+  // For a stroke with one sharp corner: how long the part after it is next to the part before.
+  legs: { drawn: number; reference: number } | null;
+  start: StartLine | null;
 };
 
-// Centre a stroke and divide out its size, so only its shape is left.
-function sizeless(points: Point[]): Point[] {
-  const own = centered(points);
-  const radius = Math.sqrt(own.reduce((sum, p) => sum + p.x ** 2 + p.y ** 2, 0) / own.length);
-  return radius === 0 ? own : own.map((p) => ({ x: p.x / radius, y: p.y / radius }));
-}
-
-function shapeGap(drawn: Point[], reference: Point[]): number {
-  const own = sizeless(drawn);
-  const ref = sizeless(reference);
-  const pairs = align(own, ref);
-  return pairs.reduce((sum, [i, j]) => sum + distance(own[i]!, ref[j]!), 0) / pairs.length;
-}
+// How far off the line from the previous stroke's start this stroke starts, as a share of the character's size, for kana
+// whose starts line up; `to` is where it would be on the line.
+type StartLine = { axis: StartAxis; off: number; to: Point };
 
 // How far along each stroke the other's end is reached once matched up: 1 means both finish together.
 function reach(drawn: Point[], expected: Point[]): { reference: number; drawn: number } {
@@ -144,6 +142,34 @@ function corners(drawnPoints: Point[], expectedPoints: Point[]): { angular: Corn
   const rounded = sharpest(ref, own, 1, expected);
   const excess = (corner: Corner | null) => (corner ? Math.abs(corner.drawn - corner.reference) : 0);
   return excess(angular) >= excess(rounded) ? { angular, rounded: null } : { angular: null, rounded };
+}
+
+// How long a stroke is after its one sharp corner, as a multiple of its length before; null without exactly one corner.
+function legRatio(points: Point[]): number | null {
+  const { minDegrees, span, slack, endTrim } = LIMITS.corner;
+  const turns = localTurns(resample(points, DETAIL_COUNT), span);
+  const sharp = turns.flatMap((turn, k) => (turn >= minDegrees && k >= endTrim && k < turns.length - endTrim ? [k] : []));
+  if (sharp.length === 0 || sharp.at(-1)! - sharp[0]! > slack) return null;
+  const corner = sharp.reduce((best, k) => (turns[k]! > turns[best]! ? k : best));
+  return (turns.length - 1 - corner) / corner;
+}
+
+// Both strokes' leg ratios, unless the guide's shorter side is only a hook, as at the end of オ, whose length varies freely.
+function legs(drawn: Point[], expected: Point[]): Measurement["legs"] {
+  const own = legRatio(drawn);
+  const reference = legRatio(expected);
+  if (own === null || reference === null) return null;
+  const shorterShare = Math.min(reference, 1) / (1 + reference);
+  return shorterShare < LIMITS.legs.minShare ? null : { drawn: own, reference };
+}
+
+// Where this stroke starts next to the previous one, compared with the guide, along the kana's start line.
+function startLine({ startAxis: axis, accepted, drawn }: StrokeInput, placed: Point[][], size: number): StartLine | null {
+  const previous = accepted.at(-1)?.[0];
+  if (!axis || !previous) return null;
+  const guideOffset = placed[accepted.length]![0]![axis] - placed[accepted.length - 1]![0]![axis];
+  const target = previous[axis] + guideOffset;
+  return { axis, off: Math.abs(drawn[0]![axis] - target) / size, to: { ...drawn[0]!, [axis]: target } };
 }
 
 // Where the guide folds back to nearly touch itself, and how close the drawing comes at the same spot, both as shares of `size`.
@@ -345,6 +371,8 @@ function measureAgainst(input: StrokeInput, references: Point[][], flick: Measur
     }),
     flick,
     flickTip: null,
+    legs: original >= LIMITS.minDetailLength ? legs(input.drawn, expected) : null,
+    start: startLine(input, references.map((r) => applyFrame(frame, r)), size),
   };
 }
 
@@ -374,6 +402,14 @@ const joinLimit = (along: number) =>
 const joinsElsewhere = (m: Measurement) =>
   m.touches.filter((t) => t.along && !gaps(m).includes(t) && Math.abs(t.along.drawn - t.along.reference) > joinLimit(t.along.drawn));
 
+// Whether this stroke meets the earlier ones everywhere the guide has them meet, so moving it would only pull them apart.
+const joinsWell = (m: Measurement) => m.touches.length > 0 && gaps(m).length === 0 && joinsElsewhere(m).length === 0;
+
+const unevenLegs = ({ legs }: Measurement) =>
+  legs !== null && Math.max(legs.drawn / legs.reference, legs.reference / legs.drawn) > LIMITS.legs.ratio;
+
+const startsOffLine = ({ start }: Measurement) => start !== null && start.off > LIMITS.startLine;
+
 // An end that should rest on an earlier stroke but lies well past it, cutting through, as when テ is drawn like チ.
 const cutsThrough = (m: Measurement) =>
   m.touches.find(({ stroke, whose, drawn }) => {
@@ -393,9 +429,19 @@ const offLength = ({ lengthRatio, isShort }: Measurement) =>
 // Placed and sized well enough to need no note, so a later stroke it also resembles can't be what was meant.
 const closeFit = (m: Measurement) => m.placement <= LIMITS.placement.note && !offLength(m) && !wrongSize(m);
 
-const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= LIMITS.shapeGap;
+// Ticks that flick round a corner get more room: their two short sides are written in many proportions.
+const shapeLimit = (m: Measurement) => (m.flick === "none" ? LIMITS.shapeGap : LIMITS.flickShapeGap);
 
-const headingFits = (m: Measurement) => m.heading === null || m.heading.gap <= LIMITS.headingGapDegrees;
+const outlineFits = (m: Measurement) => m.shapeGap === null || m.shapeGap <= shapeLimit(m);
+
+// The closer the outline, the further its headings may stray, so a plain bar passes for one the guide starts with a curl,
+// as in も. A corner drawn round, or a curve drawn sharp, gets no leeway.
+function headingLimit(m: Measurement): number {
+  if (m.shapeGap === null || m.corners?.angular || m.corners?.rounded) return LIMITS.headingGapDegrees;
+  return LIMITS.headingGapDegrees + LIMITS.headingLeewayDegrees * Math.max(LIMITS.shapeGap - m.shapeGap, 0);
+}
+
+const headingFits = (m: Measurement) => m.heading === null || m.heading.gap <= headingLimit(m);
 
 const shapeFits = (m: Measurement) => outlineFits(m) && (headingFits(m) || m.isShort);
 
@@ -436,7 +482,7 @@ function shapeNote(m: Measurement, drawn: Point[]): Note {
 // Feedback that doesn't block the stroke: proportions, slant, loops, where it ends, and crossings.
 function feedback(m: Measurement, drawn: Point[]): Note[] {
   const notes: Note[] = [];
-  if (m.placement > LIMITS.placement.note)
+  if (m.placement > LIMITS.placement.note && !joinsWell(m))
     notes.push({
       message: "It sits a little off; nudge it the way the arrow points.",
       mark: arrow(centroid(drawn), centroid(m.expected)),
@@ -450,6 +496,16 @@ function feedback(m: Measurement, drawn: Point[]): Note[] {
       fix,
     });
   }
+  if (m.legs && unevenLegs(m))
+    notes.push({
+      message: `The part after the corner is too ${m.legs.drawn > m.legs.reference ? "long" : "short"} next to the part before it.`,
+      mark: spot(drawn.at(-1)!),
+    });
+  if (m.start && startsOffLine(m))
+    notes.push({
+      message: `Line up the start with the start of stroke ${m.crossings.length}: ${m.start.axis === "x" ? "one straight above the other" : "both at the same height"}.`,
+      mark: arrow(drawn[0]!, m.start.to),
+    });
   if (m.slant !== null && slanted(m)) notes.push(tiltNote(m.slant, drawn));
   if (m.endCurls) notes.push({ message: "The end curls too far here; ease it off.", mark: spot(drawn.at(-1)!) });
   if (m.loops && loopMismatch(m))
@@ -615,20 +671,20 @@ function checks(m: Measurement): Check[] {
     {
       label: "Shape gap",
       value: fixed(m.shapeGap),
-      limit: `≤ ${LIMITS.shapeGap}`,
+      limit: `≤ ${shapeLimit(m)}`,
       passed: outlineFits(m),
       about:
         "Average gap between matching parts once both strokes are centred, resized to the same size, and your " +
-        "stroke's overall tilt is taken out. Skipped for dots.",
+        `stroke's overall tilt is taken out. Ticks with a flick get up to ${LIMITS.flickShapeGap}. Skipped for dots.`,
     },
     {
       label: "Heading gap",
       value: m.heading === null ? "skipped" : `${m.heading.gap.toFixed(0)}°`,
-      limit: `≤ ${LIMITS.headingGapDegrees}°`,
+      limit: `≤ ${headingLimit(m).toFixed(0)}°`,
       passed: headingFits(m),
       about:
         "Average difference in which way the two strokes head at matching points along their length, after taking " +
-        "out your stroke's overall tilt (that's Slant). This is what " +
+        `out your stroke's overall tilt (that's Slant). The limit starts at ${LIMITS.headingGapDegrees}° and rises as the shape gap shrinks, if the corners match. This is what ` +
         `tells ね from れ or る from ろ. Skipped for strokes under ${LIMITS.minCurveLength} units, where it's noise, ` +
         `and only a note under ${LIMITS.minDetailLength}, like the ticks of か and な.`,
     },
@@ -652,6 +708,24 @@ function checks(m: Measurement): Check[] {
       limit: `note outside ${LIMITS.length.min}–${LIMITS.length.max}×, reject outside ${LIMITS.length.reject.min}–${LIMITS.length.reject.max}×`,
       passed: !offLength(m) && !wrongSize(m),
       about: `Length compared with the guide at your character's size. A note outside the first range, a rejection outside the second, which usually means a different stroke was drawn; skipped for the first stroke and dots. Strokes under ${LIMITS.minDetailLength} units are only rejected for being too long.`,
+    },
+    {
+      label: "Around the corner",
+      value: m.legs ? `${m.legs.drawn.toFixed(2)} (guide ${m.legs.reference.toFixed(2)})` : "skipped",
+      limit: `within ${LIMITS.legs.ratio}×`,
+      passed: !unevenLegs(m),
+      about:
+        "For a stroke with one sharp corner, like the first of マ: the length after it as a multiple of the length before. " +
+        "Feedback only; skipped when the guide's shorter side is just a hook.",
+    },
+    {
+      label: "Start line",
+      value: m.start ? `${m.start.off.toFixed(2)} off in ${m.start.axis}` : "skipped",
+      limit: `≤ ${LIMITS.startLine}`,
+      passed: !startsOffLine(m),
+      about:
+        "For シ and ン, whose strokes start one above the other, and ツ and ソ, whose strokes start at the same height: how far " +
+        "off that line yours starts, as a share of your character's size. Feedback only.",
     },
     {
       label: "Slant",
