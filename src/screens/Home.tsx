@@ -6,6 +6,7 @@ import { Tabs } from "../components/Tabs";
 import { kanaFor, type Kana, type Script } from "../data/kana";
 import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
 import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
+import { canSwap } from "../quiz/translate";
 import { loadSettings } from "../settings";
 import { useSpeaker } from "../speech";
 import type { Deck } from "../srs/leitner";
@@ -20,6 +21,8 @@ type Props = {
   filter: PhraseFilter;
   onFilter: (filter: PhraseFilter) => void;
   onPhrases: () => void;
+  onTranslate: () => void;
+  onSwaps: () => void;
   due: string[];
   onLearn: () => void;
   onReview: () => void;
@@ -109,14 +112,21 @@ function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: bo
 
 const FILTER_LABELS: Record<PhraseFilter, string> = { all: "all", ...CATEGORIES };
 
-// The phrases page: pick a category, practise its phrases, which bring in new kana, and list them with romaji and meaning.
-function phrasesView({ filter, onFilter, onPhrases }: Props): PageView {
+// The phrases page: pick a category, fill in its phrases, which bring in new kana, translate them or swap a word in
+// them, and list them with romaji and meaning.
+function phrasesView({ filter, onFilter, onPhrases, onTranslate, onSwaps }: Props): PageView {
   const { romaji, pitch } = loadSettings();
   return {
     primary: (
-      <button class="primary" onClick={onPhrases}>
-        Practice {filter === "all" ? "" : `${CATEGORIES[filter]} `}phrases
-      </button>
+      <>
+        <button class="primary" onClick={onPhrases}>
+          Practice {filter === "all" ? "" : `${CATEGORIES[filter]} `}phrases
+        </button>
+        <button onClick={onTranslate}>Translate</button>
+        <button onClick={onSwaps} disabled={!canSwap(filter)}>
+          Swap a word
+        </button>
+      </>
     ),
     body: (
       <>

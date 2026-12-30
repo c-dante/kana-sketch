@@ -18,6 +18,9 @@ export const INTERVALS: Record<number, number> = {
 
 export const MAX_BOX = 5;
 
+// Once something is due, anything due this soon comes along, so cards missed moments apart return together, not one by one.
+export const LOOK_AHEAD = 5 * MINUTE;
+
 // Add a freshly learned character to the deck, due for review right away.
 export function introduce(deck: Deck, char: string, now: number): Deck {
   if (deck[char]) throw new Error(`"${char}" is already in the deck; use review() to update it`);
@@ -34,16 +37,17 @@ export function review(deck: Deck, char: string, remembered: boolean, now: numbe
     const box = Math.max(card.box - 1, 1);
     return { ...deck, [char]: { box, due: now + INTERVALS[1]! } };
   }
-  const box = card.due > now ? card.box : Math.min(card.box + 1, MAX_BOX);
+  const box = card.due > now + LOOK_AHEAD ? card.box : Math.min(card.box + 1, MAX_BOX);
   return { ...deck, [char]: { box, due: now + INTERVALS[box]! } };
 }
 
-// Characters whose review time has arrived, most overdue first.
+// Characters whose review time has arrived, most overdue first, then any that follow within LOOK_AHEAD; none until one is due.
 export function dueChars(deck: Deck, now: number): string[] {
-  return Object.entries(deck)
-    .filter(([, card]) => card.due <= now)
-    .sort(([, a], [, b]) => a.due - b.due)
-    .map(([char]) => char);
+  const soon = Object.entries(deck)
+    .filter(([, card]) => card.due <= now + LOOK_AHEAD)
+    .sort(([, a], [, b]) => a.due - b.due);
+  if (!soon[0] || soon[0][1].due > now) return [];
+  return soon.map(([char]) => char);
 }
 
 // The next character to teach, following lesson order.

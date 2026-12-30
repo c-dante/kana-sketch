@@ -257,7 +257,32 @@ a.link {
 }
 
 .choice {
+  position: relative;
   padding: 0.7rem;
+}
+
+.choice-match {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.4rem;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  margin: 0;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--card);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade-in 0.3s ease-out;
 }
 
 .choice-romaji {
@@ -342,6 +367,41 @@ a.link {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.swap-model {
+  margin: 0;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.swap-model figcaption {
+  font-size: 0.95rem;
+}
+
+.translate-prompt {
+  margin: 0;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.translate-form {
+  width: min(100%, 340px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.translate-input {
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
 }
 
 .phrase-tools {

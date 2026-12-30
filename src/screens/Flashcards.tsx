@@ -13,6 +13,8 @@ type ModeSpec = {
   question: string;
   prompt: (kana: Kana, card: number) => ComponentChildren;
   label: (kana: Kana) => string;
+  // The other side of an option, shown on it after a wrong pick.
+  match: (kana: Kana) => string;
   optionClass: string;
 };
 
@@ -25,12 +27,14 @@ const MODES: Record<FlashcardMode, ModeSpec> = {
       </div>
     ),
     label: (kana) => kana.romaji,
+    match: (kana) => kana.char,
     optionClass: "choice-romaji",
   },
   romaji: {
     question: "Which character is this?",
     prompt: (kana, card) => <SpeakButton kana={kana} autoplay="askKana" playKey={card} />,
     label: (kana) => kana.char,
+    match: (kana) => kana.romaji,
     optionClass: "choice-char",
   },
 };
@@ -66,6 +70,7 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
 
   const kana = kanaFor(current);
   const correct = picked === current;
+  const showsMatch = (char: string) => Boolean(picked) && !correct && (char === picked || char === current);
 
   const choose = (char: string) => {
     if (picked) return;
@@ -107,15 +112,14 @@ export function Flashcards({ initialQueue, learned, onExit }: Props) {
         {choices.map((char) => (
           <button class={`choice ${spec.optionClass} ${optionState(char)}`} onClick={() => choose(char)} disabled={Boolean(picked)}>
             {spec.label(kanaFor(char))}
+            {showsMatch(char) && <span class="choice-match">{spec.match(kanaFor(char))}</span>}
           </button>
         ))}
       </div>
 
       {picked && (
         <>
-          <p class={`verdict ${correct ? "good" : "bad"}`}>
-            {correct ? "Right!" : `That's ${kanaFor(picked).char} (${kanaFor(picked).romaji}).`}
-          </p>
+          {correct && <p class="verdict good">Right!</p>}
           <button class="primary" onClick={nextCard}>
             Next
           </button>

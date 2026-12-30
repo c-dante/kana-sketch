@@ -7,6 +7,24 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are fixes, adjustments and iterations. They appear only in the app's changelog screen.
 - **Patches** (`0.6.1`, `0.6.2`) never pop up. Put everything in them under `### Details`.
 
+## 0.7.0 - 2026-12-29
+
+- New: Translate. See a phrase in English and give the Japanese. Type it in romaji or kana to have it checked word by
+  word, or show the answer and grade yourself.
+- New: Swap a word. Keep the sentence and change one word, from "Where is the station?" to "Where is the exit?".
+
+### Details
+
+- Phrases: "Please" now says when おねがいします is used.
+- Stroke checking: a plain bottom bar on も, a looser え and more ways to write the tick of な are accepted.
+- Stroke checking: a narrow ら is no longer mistaken for う.
+- Stroke checking: when the second part of a bent stroke is too long, like the first stroke of マ, the note says so and
+  no longer asks you to move the next stroke.
+- Stroke checking: the strokes of シ and ン, or ツ and ソ, get a note when their starts don't line up.
+- Reviews: kana you missed moments apart come back together, not one at a time.
+- Flash cards: after a wrong pick, the cards themselves show the answer.
+- Sending feedback takes you straight back to where you were.
+
 ## 0.6.2 - 2026-12-27
 
 ### Details

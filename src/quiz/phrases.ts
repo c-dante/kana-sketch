@@ -30,7 +30,7 @@ export type PhraseFilter = Category | "all";
 export type GlossSegment = { text: string; parts: number[] };
 
 // `spoken` is the text handed to the speech engine: particles written as they sound, so は in ふくろはいります isn't read
-// as the は of はいります (to enter).
+// as the は of はいります (to enter). `also` lists other kana answers that are right for the same meaning.
 export type Phrase = {
   text: string;
   spoken: string;
@@ -39,11 +39,12 @@ export type Phrase = {
   gloss: GlossSegment[];
   parts: Part[];
   categories: Category[];
+  also: string[];
 };
 
 const PARTICLE_SOUNDS: Record<string, string> = { は: "わ", へ: "え" };
 
-type PhraseEntry = { meaning: string; parts: string[][]; categories?: string[] };
+type PhraseEntry = { meaning: string; parts: string[][]; categories?: string[]; also?: string[] };
 
 const LINK = /\[([^\]|]+)\|([\d,]+)\]/g;
 
@@ -74,7 +75,7 @@ function parseAccents(text: string, accents: string): number[] {
 }
 
 // A phrase from its [kana, romaji, kind, accents] parts, failing on a kind the app doesn't colour or an unknown category.
-export function phraseFrom({ meaning, parts, categories = [] }: PhraseEntry): Phrase {
+export function phraseFrom({ meaning, parts, categories = [], also = [] }: PhraseEntry): Phrase {
   const built = parts.map(([text = "", romaji = "", kind = "", accents = ""]) => {
     if (!PART_KINDS.includes(kind as PartKind))
       throw new Error(`"${text}" has unknown part kind "${kind}"; use one of ${PART_KINDS.join(", ")} in src/data/phrases.json`);
@@ -88,6 +89,7 @@ export function phraseFrom({ meaning, parts, categories = [] }: PhraseEntry): Ph
     meaning: gloss.map((s) => s.text).join(""),
     parts: built,
     categories: categories as Category[],
+    also,
     text: built.map((p) => p.text).join(""),
     spoken: built.map((p) => (p.kind === "particle" ? (PARTICLE_SOUNDS[p.text] ?? p.text) : p.text)).join(""),
     romaji: built.map((p) => p.romaji).join(" "),
@@ -127,9 +129,9 @@ export type Syllable = { start: number; end: number; romaji: string; kind: PartK
 
 const SMALL_Y: Record<string, string> = { ゃ: "a", ゅ: "u", ょ: "o", ャ: "a", ュ: "u", ョ: "o" };
 const SMALL_VOWEL: Record<string, string> = { ァ: "a", ィ: "i", ゥ: "u", ェ: "e", ォ: "o" };
-const SOKUON = new Set(["っ", "ッ"]);
-const LONG_VOWEL = "ー";
-const VOWELS = "aeiou";
+export const SOKUON = new Set(["っ", "ッ"]);
+export const LONG_VOWEL = "ー";
+export const VOWELS = "aeiou";
 const ALSO_READ: Record<string, string[]> = { は: ["wa"], へ: ["e"], を: ["o"], ヲ: ["o"], ぢ: ["ji"], づ: ["zu"] };
 
 // きゃ from き: drop the i, add y and the small kana's vowel (しゃ, ちゃ and じゃ skip the y).
@@ -139,7 +141,7 @@ const contracted = (romaji: string, vowel: string) => {
 };
 
 // The ways the unit starting at chars[i] can be read, and how many kana it spans.
-function readings(chars: string[], i: number, rest: string): { length: number; romaji: string[] } {
+export function readings(chars: string[], i: number, rest: string): { length: number; romaji: string[] } {
   const char = chars[i]!;
   if (SOKUON.has(char)) return { length: 1, romaji: rest[0] && !VOWELS.includes(rest[0]) ? [rest[0]] : [] };
   if (char === LONG_VOWEL) return { length: 1, romaji: rest[0] && VOWELS.includes(rest[0]) ? [rest[0]] : [] };
