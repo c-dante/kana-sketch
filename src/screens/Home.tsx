@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
 import { Gloss, PartLegend, PhraseRuby, useTaps } from "../components/PhraseText";
 import { KanaGrid } from "../components/KanaGrid";
 import { SettingsButton } from "../components/SettingsButton";
 import { Tabs } from "../components/Tabs";
-import { kanaFor, type Kana, type Script } from "../data/kana";
+import { kanaFor, lessonOrder, type Kana, type Script } from "../data/kana";
 import { PAGE_LABELS, PAGES, PHRASE_FILTERS, type Page } from "../pages";
 import { CATEGORIES, phrasesIn, type Phrase, type PhraseFilter } from "../quiz/phrases";
 import { canSwap } from "../quiz/translate";
@@ -27,6 +28,7 @@ type Props = {
   onLearn: () => void;
   onReview: () => void;
   onSketch: (script: Script) => void;
+  onSketchFrom: (char: string) => void;
   onFlashcards: (script?: Script) => void;
   onPick: (char: string) => void;
   onStats: () => void;
@@ -40,8 +42,36 @@ type PageView = { primary: ComponentChildren; body: ComponentChildren; script?: 
 
 const inScript = (script: Script) => (char: string) => kanaFor(char).script === script;
 
+// The script page while picking where an ordered sketch starts: its first kana, or any tile in the grid.
+function startPickerView(script: Script, { deck, onSketchFrom }: Props, onCancel: () => void): PageView {
+  const first = lessonOrder(script)[0]!;
+  return {
+    script,
+    primary: (
+      <>
+        <button class="primary" onClick={() => onSketchFrom(first)}>
+          Start from {first}
+        </button>
+        <button onClick={onCancel}>Cancel</button>
+      </>
+    ),
+    body: (
+      <>
+        <p class="hint" role="status">
+          Or tap a kana to sketch from there to the end.
+        </p>
+        <KanaGrid
+          script={script}
+          onPick={onSketchFrom}
+          tile={(k) => ({ class: deck[k.char] ? `box-${deck[k.char]!.box}` : "", title: `Sketch in order from ${k.romaji}` })}
+        />
+      </>
+    ),
+  };
+}
+
 // A script page: learn its next kana, unscheduled sketching and flash cards for just this script, and its grid of progress.
-function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcards, onPick }: Props): PageView {
+function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcards, onPick }: Props, onSketchInOrder: () => void): PageView {
   const learnedHere = Object.keys(deck).some(inScript(script));
   return {
     script,
@@ -58,6 +88,7 @@ function scriptView(script: Script, { deck, next, onLearn, onSketch, onFlashcard
         <button onClick={() => onFlashcards(script)} disabled={!learnedHere}>
           Flash cards
         </button>
+        <button onClick={onSketchInOrder}>Sketch in order</button>
       </>
     ),
     body: (
@@ -149,8 +180,18 @@ function phrasesView({ filter, onFilter, onPhrases, onTranslate, onSwaps }: Prop
 // Dashboard: the scheduled review and flash cards for every learned character on top, then the open tab's own learning.
 export function Home(props: Props) {
   const { deck, page, onPage, due, onReview, onFlashcards, onStats, onTransfer, onTips, onChangelog, onFeedback } = props;
+  const [pickingStart, setPickingStart] = useState(false);
   const hasLearned = Object.keys(deck).length > 0;
-  const view = page === "phrases" ? phrasesView(props) : scriptView(page, props);
+  const openTab = (next: Page) => {
+    setPickingStart(false);
+    onPage(next);
+  };
+  const viewOf = (open: Page): PageView => {
+    if (open === "phrases") return phrasesView(props);
+    if (pickingStart) return startPickerView(open, props, () => setPickingStart(false));
+    return scriptView(open, props, () => setPickingStart(true));
+  };
+  const view = viewOf(page);
   return (
     <section class="screen" data-script={view.script}>
       <header class="home-header">
@@ -173,7 +214,7 @@ export function Home(props: Props) {
         </button>
       </div>
 
-      <Tabs options={PAGES} labels={PAGE_LABELS} value={page} onChange={onPage} label="Page" />
+      <Tabs options={PAGES} labels={PAGE_LABELS} value={page} onChange={openTab} label="Page" />
       <div class="actions">{view.primary}</div>
       {view.body}
 

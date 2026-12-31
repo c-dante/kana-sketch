@@ -34,6 +34,12 @@ export const ALL_CHARS = ALL_KANA.map((k) => k.char);
 
 export const lessonOrder = (script: Script) => KANA_BY_SCRIPT[script].map((k) => k.char);
 
+// A kana and every one after it in its script's order.
+export function orderFrom(char: string): string[] {
+  const order = lessonOrder(kanaFor(char).script);
+  return order.slice(order.indexOf(char));
+}
+
 export const hasMarks = (kana: Kana) => kana.base !== kana.char;
 
 export const VOWELS = ["a", "i", "u", "e", "o"] as const;
