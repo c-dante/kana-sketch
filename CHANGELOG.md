@@ -11,7 +11,6 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 
 - New: Translate. See a phrase in English and give the Japanese. Type it in romaji or kana to have it checked word by
   word, or show the answer and grade yourself.
-- New: Swap a word. Keep the sentence and change one word, from "Where is the station?" to "Where is the exit?".
 
 ### Details
 

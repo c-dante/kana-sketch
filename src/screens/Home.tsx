@@ -112,8 +112,8 @@ function PhraseTable({ phrases, romaji, pitch }: { phrases: Phrase[]; romaji: bo
 
 const FILTER_LABELS: Record<PhraseFilter, string> = { all: "all", ...CATEGORIES };
 
-// The phrases page: pick a category, fill in its phrases, which bring in new kana, translate them or swap a word in
-// them, and list them with romaji and meaning.
+// The phrases page: pick a category, fill in its phrases, which bring in new kana, or translate them, and list them
+// with romaji and meaning. Swap a word shows on the dev server only.
 function phrasesView({ filter, onFilter, onPhrases, onTranslate, onSwaps }: Props): PageView {
   const { romaji, pitch } = loadSettings();
   return {
@@ -123,9 +123,11 @@ function phrasesView({ filter, onFilter, onPhrases, onTranslate, onSwaps }: Prop
           Practice {filter === "all" ? "" : `${CATEGORIES[filter]} `}phrases
         </button>
         <button onClick={onTranslate}>Translate</button>
-        <button onClick={onSwaps} disabled={!canSwap(filter)}>
-          Swap a word
-        </button>
+        {import.meta.env.DEV && (
+          <button onClick={onSwaps} disabled={!canSwap(filter)}>
+            Swap a word (dev)
+          </button>
+        )}
       </>
     ),
     body: (

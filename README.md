@@ -33,7 +33,7 @@ it out. Accents come from [Kanjium](https://github.com/mifunetoshiro/kanjium) (`
 CC BY-SA 4.0); polite verb forms drop after ま (わかりま＼せん). Each phrase lists one or more `categories` from
 `CATEGORIES` in `src/quiz/phrases.ts`. An optional `also` lists other answers, in kana, that Translate accepts as right.
 
-Swap a word needs no data of its own: phrases that match except for the noun they start with become a drill once a
+Swap a word, on the dev server only for now, needs no data of its own: phrases that match except for the noun they start with become a drill once a
 category has three of them (`src/quiz/translate.ts`).
 
 ## Commands

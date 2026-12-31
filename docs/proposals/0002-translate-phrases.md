@@ -1,6 +1,6 @@
 # Proposal 0002: Translate, practising phrases as language
 
-- **Status:** Translate and swap drills built in 0.7.0; the rest is proposed
+- **Status:** Translate built in 0.7.0; swap drills built but shown on the dev server only; the rest is proposed
 - **Date:** 2026-12-26
 - **Scope:** A phrase mode where you produce the Japanese for an English prompt, typed or aloud
 
@@ -38,6 +38,8 @@ Translate · 8 left
 - **Japanese to English:** later, and only self-graded. Checking typed English would reject too many good translations.
 - **Swap drills:** a third button. Each card shows a sentence and asks for it with one word changed, and that answer is
   the next card's sentence. Phrases differing only in their first noun form a drill, once a category has three.
+  Hidden from learners until it's reworked: there's too much text, it's unclear what to do, and it's too easy to show
+  an answer by accident.
 - **Speaking:** checking speech and pitch is a separate piece of work. For now, saying it aloud is self-graded.
 - **Handwriting:** left out. Drawing a whole phrase is slow, and the pad doesn't teach small kana or ー, which 21 of the
   76 phrases use.
