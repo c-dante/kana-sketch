@@ -221,6 +221,15 @@ export const words = (phrase: Phrase): Syllable[][] => {
   return phrase.parts.map((_, index) => all.filter((s) => s.part === index));
 };
 
+const CLINGS: ReadonlySet<PartKind> = new Set<PartKind>(["particle", "copula"]);
+
+// Part indices grouped into the pieces a line may break between: particles and です stay with the word before (じんじゃは / どこですか).
+export const linePieces = (phrase: Phrase): number[][] =>
+  phrase.parts.reduce<number[][]>((pieces, part, index) => {
+    const last = pieces.at(-1);
+    return last && CLINGS.has(part.kind) ? [...pieces.slice(0, -1), [...last, index]] : [...pieces, [index]];
+  }, []);
+
 // How the kana at `index` is read in this phrase, whether that's an irregular reading (は as "wa"), and the other kana usually read that way.
 export function spokenAs(phrase: Phrase, index: number) {
   const syllable = syllables(phrase).find((s) => s.start <= index && index < s.end);

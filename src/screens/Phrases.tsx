@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { PhraseRuby } from "../components/PhraseText";
+import { Gloss, PhraseRuby, useTaps } from "../components/PhraseText";
 import { SettingsButton } from "../components/SettingsButton";
 import { kanaFor } from "../data/kana";
 import { pickChoices } from "../quiz/choices";
@@ -46,6 +46,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
   const settings = loadSettings();
   const romajiRule = ROMAJI_RULES[settings.romaji];
   const speaker = useSpeaker("Hear the phrase");
+  const tapsFor = useTaps(card);
   const current = queue[0];
   const chars = current ? [...current.text] : [];
   const blank = useMemo(() => (current ? blankIndex(current, deck) : 0), [card]);
@@ -73,6 +74,8 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
 
   const correct = picked === answer;
   const soundShown = Boolean(picked) || shown.syllable || needsHint(deck[answer]?.box ?? 1, missed.has(current));
+  const meaningShown = Boolean(picked) || shown.meaning;
+  const taps = tapsFor(current);
   const romajiShown = romajiRule.shown(Boolean(picked), shown.romaji);
   const show = (what: keyof typeof NOTHING_SHOWN) => setShown({ ...shown, [what]: true });
   const toggle = (what: keyof typeof NOTHING_SHOWN) => setShown({ ...shown, [what]: !shown[what] });
@@ -120,6 +123,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
           phrase={current}
           romaji={romajiShown}
           pitch={settings.pitch === "shown"}
+          taps={meaningShown ? taps : undefined}
           blank={{
             index: blank,
             revealed: Boolean(picked),
@@ -147,7 +151,7 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         )}
         <button
           class="icon-button"
-          aria-pressed={Boolean(picked) || shown.meaning}
+          aria-pressed={meaningShown}
           disabled={Boolean(picked)}
           onClick={() => toggle("meaning")}
           aria-label="Show the translation"
@@ -165,9 +169,9 @@ export function Phrases({ initialQueue, deck, onLearned, onExit }: Props) {
         ))}
       </div>
 
-      {(picked || shown.meaning) && (
+      {meaningShown && (
         <p class="phrase-meaning">
-          <span class="phrase-meaning-label">Means</span>“{current.meaning}”
+          <span class="phrase-meaning-label">Means</span>“<Gloss phrase={current} taps={taps} />”
         </p>
       )}
 

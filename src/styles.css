@@ -518,10 +518,6 @@ a.link {
   letter-spacing: 0;
 }
 
-.phrase-ruby .word + .word {
-  margin-left: 0.4em;
-}
-
 .pitch-high {
   padding-top: 0.15em;
   border-top: 0.08em solid var(--accent);
@@ -605,7 +601,7 @@ a.link {
   color: var(--card);
 }
 
-.word {
+.line-piece {
   white-space: nowrap;
 }
 

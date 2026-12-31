@@ -6,6 +6,7 @@ import {
   CATEGORIES,
   highSyllables,
   kanaIn,
+  linePieces,
   linked,
   phraseFrom,
   phraseQueue,
@@ -44,6 +45,12 @@ describe("phrases", () => {
     expect(() => romaji("これ", "kare")).toThrow(/doesn't line up/);
     const once = phraseFrom({ meaning: "", parts: [["もう", "mou", "adverb"], ["おねがいします", "onegai shimasu", "expression"]] });
     expect(words(once).map((w) => w.map((s) => s.romaji).join(""))).toEqual(["mou", "onegaishimasu"]);
+  });
+
+  it("never leave a particle or です alone on a new line", () => {
+    const shrine = PHRASES.find((p) => p.text === "じんじゃはどこですか")!;
+    const pieces = linePieces(shrine).map((piece) => piece.map((i) => shrine.parts[i]!.text).join(""));
+    expect(pieces).toEqual(["じんじゃは", "どこですか"]);
   });
 
   it("link translation words to the parts they translate", () => {

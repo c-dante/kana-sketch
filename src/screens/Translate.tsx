@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { PhraseRuby } from "../components/PhraseText";
+import { Gloss, PhraseRuby, useTaps } from "../components/PhraseText";
 import { SettingsButton } from "../components/SettingsButton";
 import type { Phrase } from "../quiz/phrases";
 import { checkAnswer, type Answer, type Card, type Slip } from "../quiz/translate";
@@ -27,12 +27,14 @@ function slipNote(phrase: Phrase, slips: Slip[]): string {
 }
 
 // Produce the Japanese for an English prompt: type it and have it checked, or show the answer and grade yourself.
-// A swap card shows a sentence to change one word of. A miss goes to the end of the queue; the schedule is untouched.
+// Tapping a word of the English shows its Japanese. A swap card shows a sentence to change one word of.
+// A miss goes to the end of the queue; the schedule is untouched.
 export function Translate({ title, initialQueue, onExit }: Props) {
   const [queue, setQueue] = useState(initialQueue);
   const [typed, setTyped] = useState("");
   const [stage, setStage] = useState<Stage>(ASKING);
-  const [hinted, setHinted] = useState(false);
+  const [card, setCard] = useState(0);
+  const tapsFor = useTaps(card);
   const input = useRef<HTMLInputElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const speaker = useSpeaker("Hear the phrase");
@@ -58,8 +60,14 @@ export function Translate({ title, initialQueue, onExit }: Props) {
   }
 
   const { phrase, model } = current;
-  const swapped = phrase.parts[0]!;
+  const taps = tapsFor(phrase);
+  const modelTaps = model && tapsFor(model);
   const answerDisplay = { romaji: romaji !== "hidden", pitch: pitch === "shown" };
+  const hint = taps.parts
+    .map((index) => phrase.parts[index]!)
+    .map((part) => (answerDisplay.romaji ? `${part.text} (${part.romaji})` : part.text))
+    .join(" ");
+  const tapPrompt = phrase.gloss.some((segment) => segment.parts.length) && "Stuck? Tap a word above to see it in Japanese.";
 
   const reveal = (revealed: Stage) => {
     setStage(revealed);
@@ -79,7 +87,7 @@ export function Translate({ title, initialQueue, onExit }: Props) {
     setQueue(correct ? rest : [...rest, current]);
     setTyped("");
     setStage(ASKING);
-    setHinted(false);
+    setCard(card + 1);
     if (stage.name === "checked") setTimeout(() => input.current?.focus(), 0);
   };
 
@@ -97,14 +105,18 @@ export function Translate({ title, initialQueue, onExit }: Props) {
         </span>
       </header>
 
-      {model && (
+      {model && modelTaps && (
         <figure class="swap-model">
-          <PhraseRuby phrase={model} {...answerDisplay} />
-          <figcaption class="hint">“{model.meaning}”</figcaption>
+          <PhraseRuby phrase={model} {...answerDisplay} taps={modelTaps} />
+          <figcaption class="hint">
+            “<Gloss phrase={model} taps={modelTaps} />”
+          </figcaption>
         </figure>
       )}
       <h2 class="task-title">{model ? "Change one word to say" : "Say it in Japanese"}</h2>
-      <p class="translate-prompt">“{phrase.meaning}”</p>
+      <p class="translate-prompt">
+        “<Gloss phrase={phrase} taps={taps} />”
+      </p>
 
       {stage.name === "asking" ? (
         <form class="translate-form" onSubmit={check}>
@@ -125,12 +137,9 @@ export function Translate({ title, initialQueue, onExit }: Props) {
               Type it in romaji or kana, without kanji.
             </p>
           )}
-          {hinted && (
-            <p class="hint">
-              The new word is {swapped.text}
-              {answerDisplay.romaji && ` (${swapped.romaji})`}.
-            </p>
-          )}
+          <p class="hint" role="status">
+            {hint || tapPrompt}
+          </p>
           <div class="actions">
             <button class="primary" type="submit" disabled={!typed.trim()}>
               Check
@@ -138,8 +147,8 @@ export function Translate({ title, initialQueue, onExit }: Props) {
             <button type="button" onClick={() => reveal({ name: "shown" })}>
               Show answer
             </button>
-            {model && !hinted && (
-              <button type="button" onClick={() => setHinted(true)}>
+            {model && !hint && (
+              <button type="button" onClick={() => taps.tap("part", 0)}>
                 <span aria-hidden="true">💡</span> Hint
               </button>
             )}
@@ -157,7 +166,7 @@ export function Translate({ title, initialQueue, onExit }: Props) {
             <p class="hint">{stage.answer.also} works. This is another way to say it:</p>
           )}
           <p class="phrase-text">
-            <PhraseRuby phrase={phrase} {...answerDisplay} />
+            <PhraseRuby phrase={phrase} {...answerDisplay} taps={taps} />
           </p>
           <div class="phrase-tools">
             <button
