@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY, INTERVALS, MAX_BOX, dueChars, introduce, nextUnlearned, review } from "./leitner";
+import { DAY, INTERVALS, LOOK_AHEAD, MAX_BOX, dueChars, introduce, nextUnlearned, review } from "./leitner";
 
 const now = 1_000_000;
 
@@ -60,9 +60,16 @@ describe("leitner deck", () => {
     const deck = {
       あ: { box: 2, due: now - 10 },
       い: { box: 1, due: now - 500 },
-      う: { box: 3, due: now + 1 },
+      う: { box: 3, due: now + LOOK_AHEAD + 1 },
     };
     expect(dueChars(deck, now)).toEqual(["い", "あ"]);
+  });
+
+  it("brings cards missed moments apart back together, each moving up when remembered", () => {
+    const deck = { あ: { box: 1, due: now }, い: { box: 1, due: now + LOOK_AHEAD } };
+    expect(dueChars(deck, now - 1)).toEqual([]);
+    expect(dueChars(deck, now)).toEqual(["あ", "い"]);
+    expect(review(deck, "い", true, now).い?.box).toBe(2);
   });
 
   it("picks the first character in lesson order that is not in the deck", () => {

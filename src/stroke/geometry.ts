@@ -186,6 +186,21 @@ export function fitFrame(
   return { scale, offset: { x: drawnCentre.x - scale * refCentre.x, y: drawnCentre.y - scale * refCentre.y } };
 }
 
+// Centre a stroke and divide out its size, so only its shape is left.
+export function sizeless(points: Point[]): Point[] {
+  const own = centered(points);
+  const radius = Math.sqrt(own.reduce((sum, p) => sum + p.x ** 2 + p.y ** 2, 0) / own.length);
+  return radius === 0 ? own : own.map((p) => ({ x: p.x / radius, y: p.y / radius }));
+}
+
+// The average gap between matching parts of two strokes once both are centred and the same size.
+export function shapeGap(drawn: Point[], reference: Point[]): number {
+  const own = sizeless(drawn);
+  const ref = sizeless(reference);
+  const pairs = align(own, ref);
+  return pairs.reduce((sum, [i, j]) => sum + distance(own[i]!, ref[j]!), 0) / pairs.length;
+}
+
 const MAX_TILT_DEGREES = 45;
 
 // How differently two strokes head along their length once the drawn stroke's overall tilt (up to 45°, measured

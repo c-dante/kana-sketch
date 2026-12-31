@@ -9,7 +9,7 @@ import {
 } from "../feedback";
 import { collectDiagnostics, feedbackSession, sendFeedback } from "../feedback-client";
 
-type Status = { name: "editing" } | { name: "sending" } | { name: "sent" } | { name: "failed"; error: string };
+type Status = { name: "editing" } | { name: "sending" } | { name: "failed"; error: string };
 
 const PLACEHOLDERS: Record<FeedbackKind, string> = {
   bug: "What happened, and what did you expect? Which kana or phrase?",
@@ -19,7 +19,7 @@ const PLACEHOLDERS: Record<FeedbackKind, string> = {
 
 const DRAWING_PLACEHOLDER = "What should it have accepted or rejected? Which stroke?";
 
-type Props = { drawing?: FeedbackDrawing; onExit: () => void };
+type Props = { drawing?: FeedbackDrawing; onSent: () => void; onExit: () => void };
 
 const pathOf = (points: { x: number; y: number }[]) => points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
 
@@ -44,7 +44,7 @@ function DrawingPreview({ drawing }: { drawing: FeedbackDrawing }) {
 }
 
 // Send a bug report or idea to the maintainer, optionally with the drawing being graded, showing exactly what will be sent first.
-export function Feedback({ drawing, onExit }: Props) {
+export function Feedback({ drawing, onSent, onExit }: Props) {
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [message, setMessage] = useState("");
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
@@ -63,47 +63,20 @@ export function Feedback({ drawing, onExit }: Props) {
     setStatus({ name: "sending" });
     try {
       await sendFeedback(request);
-      setStatus({ name: "sent" });
+      onSent();
     } catch (error) {
       setStatus({ name: "failed", error: error instanceof Error ? error.message : String(error) });
     }
   };
 
-  const header = (
-    <header class="screen-header">
-      <button class="link" onClick={onExit}>
-        ← Back
-      </button>
-      <span class="step-label">Feedback</span>
-    </header>
-  );
-
-  if (status.name === "sent") {
-    return (
-      <section class="screen">
-        {header}
-        <h2 class="section-title">Thanks!</h2>
-        <p class="hint">Your feedback was sent.</p>
-        <div class="actions">
-          <button class="primary" onClick={onExit}>
-            Back
-          </button>
-          <button
-            onClick={() => {
-              setMessage("");
-              setStatus({ name: "editing" });
-            }}
-          >
-            Send more
-          </button>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section class="screen">
-      {header}
+      <header class="screen-header">
+        <button class="link" onClick={onExit}>
+          ← Back
+        </button>
+        <span class="step-label">Feedback</span>
+      </header>
       <h2 class="section-title">Send feedback</h2>
       <Segmented label="Kind of feedback" options={FEEDBACK_KIND_LABELS} value={kind} onChange={setKind} />
       <textarea

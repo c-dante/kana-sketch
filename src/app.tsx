@@ -1,9 +1,11 @@
 import { useState } from "preact/hooks";
 import { ALL_CHARS, kanaFor, lessonOrder, SCRIPT_LABELS, type Script } from "./data/kana";
 import { phraseQueue, type Phrase, type PhraseFilter } from "./quiz/phrases";
+import { swapCards, translateCards, type Card } from "./quiz/translate";
 import type { Profile } from "./profile/profile";
 import { loadProfile, saveProfile } from "./profile/storage";
 import { importCodeFrom } from "./profile/transfer";
+import { Toast } from "./components/Toast";
 import { WhatsNew } from "./components/WhatsNew";
 import { whatsNew } from "./changelog";
 import { Changelog } from "./screens/Changelog";
@@ -13,6 +15,7 @@ import { OpenOverlay, type Overlay } from "./navigation";
 import { openPage, phraseFilter, type Page } from "./pages";
 import { Home } from "./screens/Home";
 import { Phrases } from "./screens/Phrases";
+import { Translate } from "./screens/Translate";
 import { ImportConfirm } from "./screens/ImportConfirm";
 import { Lesson } from "./screens/Lesson";
 import { Review } from "./screens/Review";
@@ -33,6 +36,7 @@ type Screen =
   | { name: "review"; title: string; queue: string[]; scheduled: boolean; single?: boolean }
   | { name: "flashcards"; queue: string[] }
   | { name: "phrases"; queue: Phrase[] }
+  | { name: "translate"; title: string; queue: Card[] }
   | { name: "stats" }
   | { name: "transfer" }
   | { name: "tips" }
@@ -67,6 +71,7 @@ export function App() {
   const [page, setPage] = useState<Page>(openPage.load);
   const [filter, setFilter] = useState<PhraseFilter>(phraseFilter.load);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [feedbackSent, setFeedbackSent] = useState(false);
   const closeOverlay = () => setOverlay(null);
 
   const popup = unseen.length > 0 && (
@@ -104,7 +109,17 @@ export function App() {
       {popup}
       <div style={{ display: overlay ? "none" : "contents" }}>{renderScreen()}</div>
       {overlay?.name === "settings" && <Settings onExit={closeOverlay} />}
-      {overlay?.name === "feedback" && <Feedback drawing={overlay.drawing} onExit={closeOverlay} />}
+      {overlay?.name === "feedback" && (
+        <Feedback
+          drawing={overlay.drawing}
+          onSent={() => {
+            closeOverlay();
+            setFeedbackSent(true);
+          }}
+          onExit={closeOverlay}
+        />
+      )}
+      {feedbackSent && <Toast message="Thanks! Feedback sent." onDone={() => setFeedbackSent(false)} />}
     </OpenOverlay.Provider>
   );
 
@@ -125,6 +140,8 @@ export function App() {
               setFilter(next);
             }}
             onPhrases={() => setScreen({ name: "phrases", queue: phraseQueue(deck, PRACTICE_SIZE, filter) })}
+            onTranslate={() => setScreen({ name: "translate", title: "Translate", queue: translateCards(PRACTICE_SIZE, filter) })}
+            onSwaps={() => setScreen({ name: "translate", title: "Swap a word", queue: swapCards(PRACTICE_SIZE, filter) })}
             next={next}
             due={due}
             onLearn={learnNext}
@@ -190,6 +207,8 @@ export function App() {
             onExit={goHome}
           />
         );
+      case "translate":
+        return <Translate title={screen.title} initialQueue={screen.queue} onExit={goHome} />;
       case "stats":
         return <Stats profile={profile} onExit={goHome} />;
       case "tips":

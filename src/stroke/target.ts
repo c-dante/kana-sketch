@@ -1,6 +1,9 @@
 import { ALL_KANA, diacriticsOf, hasMarks, kanaFor, type Kana } from "../data/kana.ts";
-import type { LookAlike, Target } from "./grader";
+import type { LookAlike, StartAxis, Target } from "./grader";
 import { samplePath } from "./sample.ts";
+
+// The kana told apart by where their strokes start, by base kana.
+const START_AXES: Record<string, StartAxis> = { シ: "x", ン: "x", ツ: "y", ソ: "y" };
 
 const sampled = (kana: Kana) => kana.strokes.map(samplePath);
 
@@ -17,4 +20,5 @@ export const targetFor = (kana: Kana): Target => ({
   references: sampled(kana),
   diacritics: diacriticsOf(kana),
   lookAlikes: lookAlikesOf(kana),
+  startAxis: START_AXES[kana.base],
 });

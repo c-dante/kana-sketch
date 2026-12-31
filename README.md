@@ -31,7 +31,10 @@ Phrases live in `src/data/phrases.json`. Each part is `[kana, romaji, kind, acce
 which the pitch drops, one number per romaji word (`"0"` for none, `"2 4"` for two words). Particles and です may leave
 it out. Accents come from [Kanjium](https://github.com/mifunetoshiro/kanjium) (`data/source_files/raw/accents.txt`,
 CC BY-SA 4.0); polite verb forms drop after ま (わかりま＼せん). Each phrase lists one or more `categories` from
-`CATEGORIES` in `src/quiz/phrases.ts`.
+`CATEGORIES` in `src/quiz/phrases.ts`. An optional `also` lists other answers, in kana, that Translate accepts as right.
+
+Swap a word, on the dev server only for now, needs no data of its own: phrases that match except for the noun they start with become a drill once a
+category has three of them (`src/quiz/translate.ts`).
 
 ## Commands
 
@@ -70,7 +73,8 @@ Neither the endpoint nor `grader.html` is part of the production build.
 
 Strokes can each pass and still add up to another kana, like コ when マ was asked for. When the last base stroke is
 accepted, `withLookAlikeCheck` in `src/stroke/lookalikes.ts` compares the whole drawing with every kana of the same
-script and stroke count, and rejects it if another fits much better (`LOOK_ALIKE_LIMITS.gapRatio`). `pnpm check` draws
+script and stroke count, and rejects it if another fits much better (`LOOK_ALIKE_LIMITS.gapRatio`) and its strokes are
+shaped about as well or better (`shapeRatio`), so a narrow ら isn't called う. `pnpm check` draws
 every kana's guide as every other kana and fails if any pair passes.
 
 ### Stroke order

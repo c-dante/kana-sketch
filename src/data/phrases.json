@@ -1,7 +1,7 @@
 [
-  { "meaning": "[Thanks|0]", "categories": ["basics"], "parts": [["ありがとう", "arigatou", "expression", "2"]] },
+  { "meaning": "[Thanks|0]", "also": ["ありがとうございます"], "categories": ["basics"], "parts": [["ありがとう", "arigatou", "expression", "2"]] },
   { "meaning": "[Excuse me|0] / [Sorry|0]", "categories": ["basics"], "parts": [["すみません", "sumimasen", "expression", "4"]] },
-  { "meaning": "[Please|0]", "categories": ["basics"], "parts": [["おねがいします", "onegai shimasu", "expression", "0 2"]] },
+  { "meaning": "[Please|0] (when asking for something)", "categories": ["basics"], "parts": [["おねがいします", "onegai shimasu", "expression", "0 2"]] },
   { "meaning": "[Hello|0]", "categories": ["basics"], "parts": [["こんにちは", "konnichiwa", "expression", "5"]] },
   { "meaning": "[Nice to meet you|0]", "categories": ["basics"], "parts": [["はじめまして", "hajimemashite", "expression", "4"]] },
   {
@@ -11,10 +11,10 @@
   },
   { "meaning": "[Good morning|0]", "categories": ["basics"], "parts": [["おはようございます", "ohayou gozaimasu", "expression", "0 4"]] },
   { "meaning": "[Good evening|0]", "categories": ["basics"], "parts": [["こんばんは", "konbanwa", "expression", "5"]] },
-  { "meaning": "[Thank you|0]", "categories": ["basics"], "parts": [["ありがとうございます", "arigatou gozaimasu", "expression", "2 4"]] },
+  { "meaning": "[Thank you|0]", "also": ["ありがとう"], "categories": ["basics"], "parts": [["ありがとうございます", "arigatou gozaimasu", "expression", "2 4"]] },
   { "meaning": "[Goodbye|0]", "categories": ["basics"], "parts": [["さようなら", "sayounara", "expression", "4"]] },
   { "meaning": "[Good night|0]", "categories": ["basics"], "parts": [["おやすみなさい", "oyasuminasai", "expression", "6"]] },
-  { "meaning": "[I'm sorry|0]", "categories": ["basics"], "parts": [["ごめんなさい", "gomennasai", "expression", "5"]] },
+  { "meaning": "[I'm sorry|0]", "also": ["すみません"], "categories": ["basics"], "parts": [["ごめんなさい", "gomennasai", "expression", "5"]] },
   { "meaning": "[Yes|0]", "categories": ["basics"], "parts": [["はい", "hai", "expression", "1"]] },
   { "meaning": "[I don't understand|0]", "categories": ["basics"], "parts": [["わかりません", "wakarimasen", "verb", "4"]] },
   {
@@ -67,11 +67,13 @@
   },
   {
     "meaning": "[This one|0], [please|2]",
+    "also": ["これをおねがいします"],
     "categories": ["konbini", "restaurant"],
     "parts": [["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
   {
     "meaning": "[A coffee|0], [please|2]",
+    "also": ["コーヒーをおねがいします"],
     "categories": ["konbini", "restaurant"],
     "parts": [["コーヒー", "koohii", "noun", "3"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
@@ -101,17 +103,19 @@
     "parts": [["げんきん", "genkin", "noun", "3"], ["で", "de", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
   },
   { "meaning": "Said before eating", "categories": ["restaurant"], "parts": [["いただきます", "itadakimasu", "expression", "5"]] },
-  { "meaning": "[Thank you for the meal|0]", "categories": ["restaurant"], "parts": [["ごちそうさまでした", "gochisousama deshita", "expression", "0 1"]] },
+  { "meaning": "[Thank you for the meal|0]", "also": ["ごちそうさま"], "categories": ["restaurant"], "parts": [["ごちそうさまでした", "gochisousama deshita", "expression", "0 1"]] },
   { "meaning": "[Table for one|0,1]", "categories": ["restaurant"], "parts": [["ひとり", "hitori", "noun", "2"], ["です", "desu", "copula", "1"]] },
   { "meaning": "[Table for two|0,1]", "categories": ["restaurant"], "parts": [["ふたり", "futari", "noun", "3"], ["です", "desu", "copula", "1"]] },
   { "meaning": "[Table for three|0,1]", "categories": ["restaurant"], "parts": [["さんにん", "sannin", "noun", "3"], ["です", "desu", "copula", "1"]] },
   {
     "meaning": "[The menu|0], [please|2]",
+    "also": ["メニューをおねがいします"],
     "categories": ["restaurant"],
     "parts": [["メニュー", "menyuu", "noun", "1"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
   {
     "meaning": "[Water|0], [please|2]",
+    "also": ["みずをおねがいします"],
     "categories": ["restaurant"],
     "parts": [["みず", "mizu", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
@@ -138,11 +142,13 @@
   },
   {
     "meaning": "[This|0] [and|1] [this|2], [please|4]",
+    "also": ["これとこれをおねがいします"],
     "categories": ["restaurant", "konbini"],
     "parts": [["これ", "kore", "noun", "0"], ["と", "to", "particle"], ["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
   {
     "meaning": "[Two|2] [of these|0,1], [please|3]",
+    "also": ["これをふたつおねがいします"],
     "categories": ["restaurant", "konbini"],
     "parts": [["これ", "kore", "noun", "0"], ["を", "o", "particle"], ["ふたつ", "futatsu", "noun", "3"], ["ください", "kudasai", "verb", "3"]]
   },
@@ -153,6 +159,7 @@
   },
   {
     "meaning": "[A refill|0], [please|2]",
+    "also": ["おかわりをおねがいします"],
     "categories": ["restaurant"],
     "parts": [["おかわり", "okawari", "noun", "2"], ["を", "o", "particle"], ["ください", "kudasai", "verb", "3"]]
   },
@@ -174,6 +181,7 @@
   },
   {
     "meaning": "[One|2] [ramen|0], [please|3]",
+    "also": ["ラーメンをひとつおねがいします"],
     "categories": ["restaurant"],
     "parts": [["ラーメン", "raamen", "noun", "1"], ["を", "o", "particle"], ["ひとつ", "hitotsu", "noun", "2"], ["ください", "kudasai", "verb", "3"]]
   },
@@ -189,11 +197,13 @@
   },
   {
     "meaning": "[Extra noodles|0], [please|2] (ramen shops)",
+    "also": ["かえだまをください"],
     "categories": ["restaurant"],
     "parts": [["かえだま", "kaedama", "noun", "0"], ["を", "o", "particle"], ["おねがいします", "onegai shimasu", "expression", "0 2"]]
   },
   {
     "meaning": "[Two|2] [yakitori|0], [please|3]",
+    "also": ["やきとりをふたつおねがいします"],
     "categories": ["restaurant"],
     "parts": [["やきとり", "yakitori", "noun", "0"], ["を", "o", "particle"], ["ふたつ", "futatsu", "noun", "3"], ["ください", "kudasai", "verb", "3"]]
   },
