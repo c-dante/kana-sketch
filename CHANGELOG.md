@@ -7,6 +7,11 @@ feature or change. `pnpm check` fails unless the newest entry's version matches 
 - **Bullets under `### Details`** are fixes, adjustments and iterations. They appear only in the app's changelog screen.
 - **Patches** (`0.6.1`, `0.6.2`) never pop up. Put everything in them under `### Details`.
 
+## 0.8.0 - 2026-12-31
+
+- New: Sketch in order. Write the hiragana or katakana chart in sequence, a i u e o, ka ki ku ke ko and on, from the
+  start or from any kana you tap.
+
 ## 0.7.0 - 2026-12-31
 
 - New: Translate. See a phrase in English and give the Japanese. Type it in romaji or kana to have it checked word by

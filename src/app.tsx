@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { ALL_CHARS, kanaFor, lessonOrder, SCRIPT_LABELS, type Script } from "./data/kana";
+import { ALL_CHARS, kanaFor, lessonOrder, orderFrom, SCRIPT_LABELS, type Script } from "./data/kana";
 import { phraseQueue, type Phrase, type PhraseFilter } from "./quiz/phrases";
 import { swapCards, translateCards, type Card } from "./quiz/translate";
 import type { Profile } from "./profile/profile";
@@ -147,6 +147,9 @@ export function App() {
             onLearn={learnNext}
             onReview={startReview}
             onSketch={startSketch}
+            onSketchFrom={(char) =>
+              setScreen({ name: "review", title: `${SCRIPT_LABELS[kanaFor(char).script]} in order`, queue: orderFrom(char), scheduled: false })
+            }
             onFlashcards={(script) => setScreen({ name: "flashcards", queue: pickLearned(script) })}
             onPick={(char) =>
               setScreen(deck[char] ? { name: "review", title: "Sketch", queue: [char], scheduled: false, single: true } : { name: "lesson", char })
